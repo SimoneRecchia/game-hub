@@ -66,7 +66,7 @@ colore sta in un token (`--shadow-tint`, `--ink`) e la geometria resta fuori.
 **Un tasto premuto scende sulla sua ombra**, non si rimpicciolisce: lo `scale` fa sembrare il tasto
 un'immagine che si allontana.
 
-La pressione si scrive `:is(:active, [data-premuto])`, mai `:active` da solo: l'attributo lo mette
+La pressione si scrive `[data-premuto]`, mai `:active`: l'attributo lo mette
 `src/lib/premuto.ts` appena il dito tocca, e sul telefono `:active` arrivava tardi, a volte solo
 alzando il dito. Il tasto scende subito (la transizione vale solo per il ritorno), e un bottone o un
 link senza una pressione sua scende di due punti da solo (`base.css`).
@@ -307,7 +307,7 @@ tavoletta con gli alloggi incavati (`--slot`), lo Scarabeo il legno (`--legno-*`
 `--premio-*`: caldo moltiplica la parola, freddo la lettera), il cruciverba la matita con la selezione
 indaco, Nomi, cose e città il quaderno a righe (`--nomi-*`), il tris il foglio a quadretti, i tavolieri
 i colori dei giochi veri (`--f4-*`, `--scacchi-*`, `--dama-*`, `--go-*`), la battaglia il mare con i
-tre segni distinti (`--mare-*`, `--colpito`, `--relitto`), la cartina del quiz l'atlante di scuola
+tre segni distinti (`--mare-*`, `--colpito`, `--relitto`), la cartina del quiz una pagina dell'album
 (`--carta-*`), le sale televisive i loro palchi (`--ghi-*`, `--cat-*`, `--par-*`, `--seq-*`), Lupus la
 notte (`--lupus-*`).
 

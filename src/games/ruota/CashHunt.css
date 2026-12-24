@@ -162,8 +162,10 @@
   }
 }
 
-.ct-caccia.is-scegli .ct-caccia__tessera:hover {
-  transform: translateY(-3px);
+@media (hover: hover) {
+  .ct-caccia.is-scegli .ct-caccia__tessera:hover {
+    transform: translateY(-3px);
+  }
 }
 
 .ct-caccia.is-scegli .ct-caccia__tessera[data-premuto] {

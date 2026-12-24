@@ -913,7 +913,7 @@ proprio alla velocita' che aveva — niente scatti — e aggiunge i giri interi 
 servono a durare almeno `durataMinima`. Si ferma dentro lo spicchio ma mai sul
 filo. Gli spicchi sono un disegno fermo (`DisegnoRuota`, che non cambia mai, e
 `DisegnoQuiz`, che cambia con le categorie del giro, in `memo`), e a ogni
-fotogramma si scrive la rotazione sul gruppo che lo contiene: passare dallo
+fotogramma si scrive la rotazione sul livello che lo contiene: passare dallo
 stato di React ridisegnerebbe gli spicchi sessanta volte al secondo. La ruota
 fortunata sta nello stesso disegno: ogni spicchio che cambia ha le due facce,
 una sopra l'altra, disegnate con l'asse in alto e poi girate al loro posto, e
@@ -1118,9 +1118,9 @@ oltre e torna indietro, come un rullo che si incastra. Cosi' i tre si fermano a
 tempi fissi, il primo 0,9 secondi dopo la leva e gli altri ogni 0,42, qualunque
 sia la fermata; se i primi due mostrano un punto di domanda, o due sette sulla
 linea, il terzo gira un secondo in piu', con il bordo che pulsa. La striscia di
-un rullo sono tre giri dei suoi simboli, e a ogni fotogramma si scrive solo il
-suo spostamento, come la rotazione della ruota. Le righe del mobile sono
-`minmax(0, ...)`: la striscia e' alta quaranta rulli, e lasciata al contenuto
+un rullo e' un giro dei suoi simboli, con tre caselle ripetute ai capi, e a ogni
+fotogramma si scrive solo il suo spostamento, come la rotazione della ruota. Le righe del mobile sono
+`minmax(0, ...)`: la striscia e' alta una quindicina di rulli, e lasciata al contenuto
 allargherebbe la sua riga. Quante caselle ha lo dice `--celle`, che scrive
 `Rulli`: cambiare le fermate non tocca il CSS. Senza animazioni i rulli si
 fermano dentro l'effetto di `Rulli`, che React fa girare prima di quelli della
@@ -3342,16 +3342,39 @@ numeri" — le classificate da sempre, le libere e le statistiche del Wordle
 (`classifica/Conti.tsx`) —, che si aprono anche dal foglio della classifica di
 ogni gioco.
 
-**Un tasto si vede premuto appena il dito lo tocca.** Ogni foglio scrive la
-pressione come `:is(:active, [data-premuto])`: Safari non accende `:active`
-senza un ascoltatore di `touchstart`, e Chrome in una pagina che scorre lo
-accende solo dopo un attimo, tanto che un tocco rapido si vedeva solo alzando
-il dito. `installaPremuto` (`src/lib/premuto.ts`) mette l'attributo al
-`pointerdown` e lo toglie al rilascio o quando la pagina comincia a scorrere
-(`pointercancel`). In `base.css` il tasto premuto non ha transizione — scende
-subito, torna su con la sua — e un bottone senza una pressione sua scende di
-due punti da solo, con una regola che non pesa niente (`:where`). Una
-pressione nuova si scrive allo stesso modo.
+**Un tasto si vede premuto appena il dito lo tocca, e nessun tocco si perde.**
+Ogni foglio scrive la pressione come `[data-premuto]`, che mette
+`installaPremuto` (`src/lib/premuto.ts`), e mai come `:active`: Safari non lo
+accende senza un ascoltatore di `touchstart`, Chrome in una pagina che scorre lo
+accende tardi, e acceso scorrendo restava. Un tocco veloce durava meno di un
+fotogramma, e il tasto scattava senza muoversi: adesso resta giu' almeno
+`GIU_MINIMO_MS`. Dove si scorre aspetta un attimo prima di scendere, come sui
+telefoni, perché i tasti sfiorati scorrendo non lampeggino. Il clic lo decide il
+browser, e a volte non arriva: con due dita accavallate Chrome non ne manda
+nessuno — chi scriveva svelto con i pollici sulla tastiera del Wordle perdeva
+tutte e due le lettere —, e nemmeno quando il dito scivola di qualche punto, o
+tocca il bordo di un tasto che premuto gli scende da sotto. Se il dito si alza
+sul tasto che aveva toccato, il clic lo manda il modulo, con `detail` uno perché
+i giochi non lo prendano per la tastiera; quello del browser arrivato dopo non
+conta due volte. Restano fuori i gesti (`touch-action: none`: il Paroliere, il
+leggio, la ruota) e il tocco che ferma lo scorrimento. Le tastiere hanno
+`touch-action: none` e `data-tasti`: lo scivolone di un dito non e' uno
+scorrimento, e i loro tasti contano. In `base.css` il tasto premuto non ha
+transizione — scende subito, torna su con la sua — e un bottone senza una
+pressione sua scende di due punti da solo, con una regola che non pesa niente
+(`:where`). Gli `:hover` stanno in `@media (hover: hover)`: sul telefono restano
+accesi dopo il tocco. Un test (`src/styles/__tests__/tasti.test.ts`) tiene le
+due regole.
+
+**Quel che si muove sempre si muove con `transform` e `opacity`, anche una
+lampadina.** Le lampadine della slot cambiavano colore e alone, i led la
+posizione dello sfondo, e la slot ferma occupava un processore di telefono per
+quattro quinti; adesso ogni lampadina e' spenta sotto e accesa sopra, e si anima
+l'opacita' di quella accesa, e i led sono una striscia che scorre. Un `filter` per
+elemento costa anche se non si anima: i simboli dei rulli ne avevano uno a testa,
+trecentosessanta, e ogni fotogramma il browser li rimetteva in fila. Il disco di
+Crazy Time sta in un livello suo (`translateZ`), fra la cornice e quel che gli
+sta davanti: in un SVG solo, girarlo ridipingeva venti spicchi con le scritte.
 
 **Nelle tre schede la barra scorre via con la pagina.** Niente vetro e niente
 titolo piccolo nelle Giornaliere, nelle Libere e nella Fortuna
@@ -3701,19 +3724,26 @@ I fogli sono quattro, perché scegliere un paese ne ridisegni uno e non il mondo
 e il lampeggio sia solo l'opacita' del suo foglio. Un canvas non legge `var()`:
 i colori li legge `leggiColori` dai token, e li rilegge quando cambia il tema.
 
-**La cartina e' una carta politica.** Cinque tinte pastello (`--carta-tinta-*`),
-e due paesi che confinano non hanno mai la stessa: i confini di world-atlas sono
+**La cartina e' una carta politica, nei colori dell'album.** Cinque tinte piene,
+quelle degli adesivi (`--carta-tinta-*`), con le coste nel filo d'inchiostro, e
+la cornice, i tasti e le pillole dei nomi di ogni altra carta; e due paesi che confinano non hanno mai la stessa: i confini di world-atlas sono
 archi condivisi, quindi chi ne ha uno in comune confina, e `coloriVicini`
 (`shared/topojson.ts`) li colora con DSATUR quando la cartina arriva, in una
 ventina di millisecondi. Sui 235 paesi del mondo cinque tinte bastano sempre, e
 vengono usate lo stesso numero di volte. I confini sono un filo scuro intero:
 erano bianchi su un colore solo, disegnati con `paint-order: stroke`, e il paese
 disegnato dopo ne copriva meta': sul telefono restava mezzo pixel bianco su una
-terra quasi bianca. Sotto le terre corre la riva, le coste con un tratto largo
-d'acqua piu' scura, e sul mare il reticolo ogni trenta gradi. Fra le tinte non
-c'e' il lilla: il colore di una scelta e' l'indaco, e gli stati (`mostra`,
-`altro`, il passaggio del mouse) lo stendono trasparente sulla tinta del paese
-(`COPRE_TERRA`).
+terra quasi bianca. Sotto le terre corre la riva, un tratto largo d'acqua bassa,
+e sul mare il reticolo ogni trenta gradi. In scuro le terre restano a colori, un
+gradino piu' basse, su un mare blu notte: per un periodo erano grigi spenti su
+un mare quasi nero, e la mappa sembrava di un'altra app. Quel che si e' scelto,
+giusto o sbagliato e' un adesivo — il colore pieno, il bordo bianco e il filo
+d'inchiostro (`bordoAdesivo`) —, e un paese che da li' e' un puntino ha anche un
+cerchio attorno (`cerchia`): con il solo colore la scelta si perdeva. La scelta
+e' indaco, per questo fra le tinte non c'e' il lilla, e ha un token suo
+(`--carta-scelta`), perché l'indaco dell'app in scuro e' un lilla chiaro. I
+paesi di contorno (`mostra`, `altro`) si schiariscono, con il filo indaco: una
+velatura d'indaco sulle tinte li faceva marroni.
 
 **Il pizzico del trackpad e' una rotella con il ctrl.** Chrome, Firefox ed Edge
 lo mandano cosi', a passi piccoli; Safari con i suoi GestureEvent, con la scala.

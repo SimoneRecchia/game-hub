@@ -53,8 +53,8 @@ const pressioni = new Map<number, Pressione>()
 const attese = new Map<Element, number>()
 const spegnimenti = new Map<Element, number>()
 const accesoAlle = new Map<Element, number>()
-/** I tasti appena alzati, che aspettano il clic del browser. */
-const inArrivo = new Map<HTMLElement, number>()
+/** I tasti appena alzati, che aspettano il clic del browser: il timer, e dove si e' alzato il dito. */
+const inArrivo = new Map<HTMLElement, { timer: number; x: number; y: number }>()
 /** I clic fatti qui, con l'ora. */
 const nostri = new WeakMap<Element, number>()
 let scorsoAlle = -Infinity
@@ -150,18 +150,24 @@ function su(e: PointerEvent) {
   lasciaVedere(p.tasto)
   if (!p.clic) return
   // Chi aspettava da prima va prima: scrivendo svelti l'ordine delle lettere conta.
-  for (const [tasto, timer] of [...inArrivo]) {
-    window.clearTimeout(timer)
-    clicca(tasto)
-  }
-  inArrivo.set(p.tasto, window.setTimeout(() => clicca(p.tasto), ATTESA_CLIC_MS))
+  for (const tasto of [...inArrivo.keys()]) clicca(tasto)
+  inArrivo.set(p.tasto, {
+    timer: window.setTimeout(() => clicca(p.tasto), ATTESA_CLIC_MS),
+    x: e.clientX,
+    y: e.clientY,
+  })
 }
 
+/** Il clic che il browser non ha mandato. Non `click()`: quello ha `detail` zero, e i giochi lo prendono per la tastiera. */
 function clicca(tasto: HTMLElement) {
+  const { timer, x = 0, y = 0 } = inArrivo.get(tasto) ?? {}
+  window.clearTimeout(timer)
   inArrivo.delete(tasto)
   if (!tasto.isConnected || spento(tasto)) return
   nostri.set(tasto, performance.now())
-  tasto.click()
+  tasto.dispatchEvent(
+    new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: x, clientY: y }),
+  )
 }
 
 function annulla(e: PointerEvent) {
@@ -174,13 +180,14 @@ function annulla(e: PointerEvent) {
 function clic(e: MouseEvent) {
   // `detail` e' zero per la tastiera e per chi legge lo schermo: quelli non vengono da un dito.
   if (!e.isTrusted || e.detail === 0 || !(e.target instanceof Element)) return
-  for (const [tasto, timer] of inArrivo) {
+  for (const [tasto, { timer }] of inArrivo) {
     const suo = tasto.contains(e.target)
     // Il tasto e' sceso, e il clic e' andato a quel che gli sta attorno.
     if (!suo && !e.target.contains(tasto)) continue
-    window.clearTimeout(timer)
-    inArrivo.delete(tasto)
-    if (!suo) {
+    if (suo) {
+      window.clearTimeout(timer)
+      inArrivo.delete(tasto)
+    } else {
       ferma(e)
       clicca(tasto)
     }

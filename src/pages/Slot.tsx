@@ -684,9 +684,9 @@ export default function SlotPagina() {
 
 /** Le lampadine dell'insegna: nove sul bordo di sopra e nove su quello di sotto, in giro, ognuna con il suo posto nella corsa. */
 const LAMPADINE = (() => {
-  const punti: Array<{ x: number; y: number; i: number }> = []
-  for (let k = 0; k < 9; k += 1) punti.push({ x: 24 + k * 44, y: 4, i: k })
-  for (let k = 0; k < 9; k += 1) punti.push({ x: 376 - k * 44, y: 92, i: 9 + k })
+  const punti: Array<{ x: string; y: string; i: number }> = []
+  for (let k = 0; k < 9; k += 1) punti.push({ x: `${6 + k * 11}%`, y: '4.2%', i: k })
+  for (let k = 0; k < 9; k += 1) punti.push({ x: `${94 - k * 11}%`, y: '95.8%', i: 9 + k })
   return punti
 })()
 
@@ -701,18 +701,9 @@ function Insegna({ luci }: { luci: Luci }) {
     <div className={`slot-insegna is-${luci}`} aria-hidden="true">
       <span className="slot-insegna__scritta">LUCKY 7</span>
       <span className="slot-insegna__luccichio" />
-      <svg className="slot-insegna__disegno" viewBox="0 0 400 96" preserveAspectRatio="none">
-        {LAMPADINE.map((p) => (
-          <circle
-            key={p.i}
-            cx={p.x}
-            cy={p.y}
-            r={6}
-            className="slot-insegna__lampadina"
-            style={{ '--i': p.i } as CSSProperties}
-          />
-        ))}
-      </svg>
+      {LAMPADINE.map((p) => (
+        <span key={p.i} className="slot-insegna__lampadina" style={{ left: p.x, top: p.y, '--i': p.i } as CSSProperties} />
+      ))}
     </div>
   )
 }

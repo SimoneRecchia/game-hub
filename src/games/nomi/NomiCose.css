@@ -1214,8 +1214,10 @@
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
 }
 
-.btn.nomi-stop:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ff8a8c, #ea4a4d);
+@media (hover: hover) {
+  .btn.nomi-stop:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ff8a8c, #ea4a4d);
+  }
 }
 
 .btn.nomi-stop:disabled {

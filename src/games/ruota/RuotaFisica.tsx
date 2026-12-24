@@ -81,6 +81,17 @@ interface Props {
   classe?: string
 }
 
+/** Un punto del disegno come percentuale della ruota: le lampadine e il perno del disco stanno fuori dagli SVG. */
+const percento = (v: number, su: number) => `${((v / su) * 100).toFixed(3)}%`
+const CENTRO = `${percento(-VISTA.x, VISTA.larghezza)} ${percento(-VISTA.y, VISTA.altezza)}`
+
+/**
+ * Il giro del disco. Il `translateZ` gli da' un livello suo: la scheda grafica
+ * gira un'immagine gia' fatta, invece di ridipingere venti spicchi e le loro
+ * scritte a ogni fotogramma.
+ */
+const giro = (gradi: number) => `translateZ(0) rotate(${gradi.toFixed(2)}deg)`
+
 /**
  * La freccia dell'invito: un arco fuori dalla cornice, in alto a destra, che
  * dice da che parte trascinare. La punta segue la tangente alla fine dell'arco.
@@ -116,7 +127,7 @@ export function RuotaFisica(props: Props) {
   const id = useId().replace(/:/g, '')
   const radice = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const gruppo = useRef<SVGGElement>(null)
+  const disco = useRef<HTMLDivElement>(null)
   const lancetta = useRef<SVGGElement>(null)
   const [iniziale] = useState(() => angoloPer(props.fermaSu?.indice ?? 0, n))
   const angolo = useRef(iniziale)
@@ -136,7 +147,9 @@ export function RuotaFisica(props: Props) {
     attuali.current = props
   })
 
-  const disegna = () => gruppo.current?.setAttribute('transform', `rotate(${angolo.current.toFixed(2)})`)
+  const disegna = () => {
+    if (disco.current) disco.current.style.transform = giro(angolo.current)
+  }
 
   /** Uno scatto della lancetta, se e' passato un piolo: verso sinistra se la ruota va a destra, e viceversa. */
   const scatta = (adesso: number) => {
@@ -319,7 +332,7 @@ export function RuotaFisica(props: Props) {
 
   const lampade = Array.from({ length: props.lampade }, (_, i) => {
     const [x, y] = punto(LAMPADE, (i * 360) / props.lampade)
-    return { x, y, pari: i % 2 === 0, i }
+    return { x: percento(x - VISTA.x, VISTA.larghezza), y: percento(y - VISTA.y, VISTA.altezza), pari: i % 2 === 0, i }
   })
   const vista = `${VISTA.x} ${VISTA.y} ${VISTA.larghezza} ${VISTA.altezza}`
   const tono = props.mozzo.tono ? ` is-${props.mozzo.tono}` : ''
@@ -339,80 +352,85 @@ export function RuotaFisica(props: Props) {
       onPointerCancel={(e) => lascia(e, true)}
       onKeyDown={tasto}
     >
-      <svg ref={svg} className="ct-ruota__svg" viewBox={vista} aria-hidden="true">
-        <defs>
-          <linearGradient id={`${id}-oro`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="var(--ct-oro-chiaro)" />
-            <stop offset="45%" stopColor="var(--ct-oro)" />
-            <stop offset="100%" stopColor="var(--ct-oro-scuro)" />
-          </linearGradient>
-          <radialGradient id={`${id}-lucido`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fff" stopOpacity="0.2" />
-            <stop offset="55%" stopColor="#fff" stopOpacity="0" />
-            <stop offset="88%" stopColor="#000" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#000" stopOpacity="0.32" />
-          </radialGradient>
-          <radialGradient id={`${id}-mozzo`} cx="38%" cy="30%" r="80%">
-            <stop offset="0%" stopColor="var(--ct-oro-chiaro)" />
-            <stop offset="55%" stopColor="var(--ct-oro)" />
-            <stop offset="100%" stopColor="var(--ct-oro-scuro)" />
-          </radialGradient>
-          <linearGradient id={`${id}-lancetta`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ff8a95" />
-            <stop offset="55%" stopColor="#ff5c6b" />
-            <stop offset="100%" stopColor="#d63446" />
-          </linearGradient>
-        </defs>
-        <ellipse className="ct-ruota__ombra" cx={0} cy={CORNICE - 2} rx={CORNICE * 0.82} ry={9} />
-        <circle className="ct-ruota__cornice" r={CORNICE} fill={`url(#${id}-oro)`} />
-        <circle className="ct-ruota__cornice-gola" r={CORNICE - 4.5} />
+      <div className="ct-ruota__strati" aria-hidden="true">
+        <svg className="ct-ruota__svg" viewBox={vista}>
+          <defs>
+            <linearGradient id={`${id}-oro-cornice`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="var(--ct-oro-chiaro)" />
+              <stop offset="45%" stopColor="var(--ct-oro)" />
+              <stop offset="100%" stopColor="var(--ct-oro-scuro)" />
+            </linearGradient>
+          </defs>
+          <ellipse className="ct-ruota__ombra" cx={0} cy={CORNICE - 2} rx={CORNICE * 0.82} ry={9} />
+          <circle className="ct-ruota__cornice" r={CORNICE} fill={`url(#${id}-oro-cornice)`} />
+          <circle className="ct-ruota__cornice-gola" r={CORNICE - 4.5} />
+        </svg>
         {lampade.map((l) => (
-          <circle
+          <span
             key={l.i}
             className={`ct-ruota__lampada${l.pari ? ' is-pari' : ''}`}
-            cx={l.x}
-            cy={l.y}
-            r={2.6}
-            style={{ '--i': l.i } as CSSProperties}
+            style={{ left: l.x, top: l.y, '--i': l.i } as CSSProperties}
           />
         ))}
-        <g ref={gruppo} transform={`rotate(${iniziale})`}>
-          {props.disegno}
-          {/* Lo spicchio uscito, che pulsa: gira con la ruota, così sta proprio sopra di lui. */}
-          {props.luci !== 'attesa' && props.fermaSu && !inMoto && (
-            <path
-              key={props.fermaSu.chiave}
-              className={`ct-ruota__evidenza is-${props.luci}`}
-              d={spicchioPath(props.fermaSu.indice, n)}
-            />
+        <div ref={disco} className="ct-ruota__disco" style={{ transform: giro(iniziale), transformOrigin: CENTRO }}>
+          <svg className="ct-ruota__svg" viewBox={vista}>
+            {props.disegno}
+            {/* Lo spicchio uscito, che pulsa: gira con la ruota, così sta proprio sopra di lui. */}
+            {props.luci !== 'attesa' && props.fermaSu && !inMoto && (
+              <path
+                key={props.fermaSu.chiave}
+                className={`ct-ruota__evidenza is-${props.luci}`}
+                d={spicchioPath(props.fermaSu.indice, n)}
+              />
+            )}
+          </svg>
+        </div>
+        <svg ref={svg} className="ct-ruota__svg" viewBox={vista}>
+          <defs>
+            <radialGradient id={`${id}-lucido`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0.2" />
+              <stop offset="55%" stopColor="#fff" stopOpacity="0" />
+              <stop offset="88%" stopColor="#000" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#000" stopOpacity="0.32" />
+            </radialGradient>
+            <radialGradient id={`${id}-mozzo`} cx="38%" cy="30%" r="80%">
+              <stop offset="0%" stopColor="var(--ct-oro-chiaro)" />
+              <stop offset="55%" stopColor="var(--ct-oro)" />
+              <stop offset="100%" stopColor="var(--ct-oro-scuro)" />
+            </radialGradient>
+            <linearGradient id={`${id}-lancetta`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#ff8a95" />
+              <stop offset="55%" stopColor="#ff5c6b" />
+              <stop offset="100%" stopColor="#d63446" />
+            </linearGradient>
+          </defs>
+          <circle className="ct-ruota__lucido" r={RAGGIO} fill={`url(#${id}-lucido)`} />
+          <circle className="ct-ruota__bordo" r={RAGGIO} />
+          {props.invito && (
+            <g className="ct-ruota__invito">
+              <path d={INVITO} />
+              <path className="ct-ruota__invito-punta" d="M-5 -5 L4 0 L-5 5" transform={PUNTA_INVITO} />
+            </g>
           )}
-        </g>
-        <circle className="ct-ruota__lucido" r={RAGGIO} fill={`url(#${id}-lucido)`} />
-        <circle className="ct-ruota__bordo" r={RAGGIO} />
-        {props.invito && (
-          <g className="ct-ruota__invito">
-            <path d={INVITO} />
-            <path className="ct-ruota__invito-punta" d="M-5 -5 L4 0 L-5 5" transform={PUNTA_INVITO} />
-          </g>
-        )}
-        <circle className="ct-ruota__mozzo" r={MOZZO} fill={`url(#${id}-mozzo)`} />
-        <circle className="ct-ruota__mozzo-dentro" r={MOZZO - 4} />
-        <text className={`ct-ruota__mozzo-testo${tono}`} y={props.mozzo.sotto ? 1.5 : 4}>
-          {props.mozzo.testo}
-        </text>
-        {props.mozzo.sotto && (
-          <text className="ct-ruota__mozzo-sotto" y={9.5}>
-            {props.mozzo.sotto}
+          <circle className="ct-ruota__mozzo" r={MOZZO} fill={`url(#${id}-mozzo)`} />
+          <circle className="ct-ruota__mozzo-dentro" r={MOZZO - 4} />
+          <text className={`ct-ruota__mozzo-testo${tono}`} y={props.mozzo.sotto ? 1.5 : 4}>
+            {props.mozzo.testo}
           </text>
-        )}
-        <g className="ct-ruota__lancetta" transform={`translate(0 ${-CORNICE + 2})`}>
-          <g ref={lancetta} className="ct-ruota__lancetta-perno">
-            <path d={LANCETTA} fill={`url(#${id}-lancetta)`} />
-            <circle className="ct-ruota__pietra" cy={-5} r={5} />
-            <circle className="ct-ruota__pietra-luce" cx={-1.6} cy={-6.8} r={1.6} />
+          {props.mozzo.sotto && (
+            <text className="ct-ruota__mozzo-sotto" y={9.5}>
+              {props.mozzo.sotto}
+            </text>
+          )}
+          <g className="ct-ruota__lancetta" transform={`translate(0 ${-CORNICE + 2})`}>
+            <g ref={lancetta} className="ct-ruota__lancetta-perno">
+              <path d={LANCETTA} fill={`url(#${id}-lancetta)`} />
+              <circle className="ct-ruota__pietra" cy={-5} r={5} />
+              <circle className="ct-ruota__pietra-luce" cx={-1.6} cy={-6.8} r={1.6} />
+            </g>
           </g>
-        </g>
-      </svg>
+        </svg>
+      </div>
     </div>
   )
 }

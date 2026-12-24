@@ -1860,9 +1860,11 @@
   color: #2a1f5c;
 }
 
-.btn.quiz-avanti__bottone:hover:not(:disabled),
-.quiz-intro > .btn--filled:hover:not(:disabled) {
-  background: #ff97b9;
+@media (hover: hover) {
+  .btn.quiz-avanti__bottone:hover:not(:disabled),
+  .quiz-intro > .btn--filled:hover:not(:disabled) {
+    background: #ff97b9;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

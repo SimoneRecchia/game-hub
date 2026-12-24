@@ -61,8 +61,10 @@
   color: var(--ink);
 }
 
-.btn--filled:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--menta) 88%, #fff);
+@media (hover: hover) {
+  .btn--filled:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--menta) 88%, #fff);
+  }
 }
 
 .btn--tinted {
@@ -70,8 +72,10 @@
   color: var(--label);
 }
 
-.btn--tinted:hover:not(:disabled) {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .btn--tinted:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
 }
 
 /* Il semplice non e' un tasto: una scritta che si tocca, senza filo ne' ombra. */
@@ -86,8 +90,10 @@
   font-size: var(--text-callout);
 }
 
-.btn--plain:hover:not(:disabled) {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .btn--plain:hover:not(:disabled) {
+    background: var(--fill-quaternary);
+  }
 }
 
 .btn--plain[data-premuto]:not(:disabled) {
@@ -112,8 +118,10 @@
   color: var(--ink);
 }
 
-.btn--destructive:hover:not(:disabled) {
-  background: #ff9d90;
+@media (hover: hover) {
+  .btn--destructive:hover:not(:disabled) {
+    background: #ff9d90;
+  }
 }
 
 /* Gli svg sono display:block: senza flex qui l'icona andrebbe a capo. */

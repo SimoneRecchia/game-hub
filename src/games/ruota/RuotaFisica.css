@@ -27,17 +27,30 @@
   cursor: grabbing;
 }
 
-.ct-ruota__svg {
+/*
+ * La ruota sta su piu' livelli: la cornice, le lampadine, il disco che gira e
+ * quel che gli sta davanti. Era un disegno solo, e girarlo — o accendere una
+ * lampadina — lo ridipingeva tutto a ogni fotogramma.
+ */
+.ct-ruota__svg,
+.ct-ruota__disco {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
   overflow: visible;
+}
+
+.ct-ruota__strati {
+  position: absolute;
+  inset: 0;
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
 /* Presa col dito, la ruota si avvicina appena: la si sente in mano. */
-.ct-ruota.is-presa .ct-ruota__svg {
+.ct-ruota.is-presa .ct-ruota__strati {
   transform: scale(1.015);
 }
 
@@ -75,34 +88,54 @@
 
 /* ─────────────────────────────  Le lampadine  ───────────────────────────── */
 
+/* Spenta sotto, accesa sopra: si anima solo l'opacita' di quella accesa, e non si ridipinge niente. */
 .ct-ruota__lampada {
-  fill: var(--ct-lampada-spenta);
-  stroke: transparent;
-  stroke-width: 2.6;
+  --accesa: var(--ct-lampada);
+  --alone: rgba(255, 238, 170, 0.4);
+  position: absolute;
+  width: 2.24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ct-lampada-spenta);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.ct-ruota__lampada::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accesa);
+  box-shadow: 0 0 0 2px var(--alone);
+  opacity: 0;
 }
 
 /* In attesa si accendono a turno, una si' e una no: il richiamo di un banco della fiera. */
-.ct-ruota.is-luci-attesa .ct-ruota__lampada {
+.ct-ruota.is-luci-attesa .ct-ruota__lampada::after {
   animation: ct-lampada-turno 1.6s steps(1, end) infinite;
 }
 
-.ct-ruota.is-luci-attesa .ct-ruota__lampada.is-pari {
+.ct-ruota.is-luci-attesa .ct-ruota__lampada.is-pari::after {
   animation-delay: -0.8s;
 }
 
 @keyframes ct-lampada-turno {
   0% {
-    fill: var(--ct-lampada);
-    stroke: rgba(255, 238, 170, 0.4);
+    opacity: 1;
   }
   50% {
-    fill: var(--ct-lampada-spenta);
-    stroke: transparent;
+    opacity: 0;
   }
 }
 
 /* Mentre gira una luce corre lungo la cornice, nel verso del giro. */
 .ct-ruota.is-in-moto .ct-ruota__lampada {
+  --accesa: #fff;
+  --alone: rgba(255, 238, 170, 0.65);
+}
+
+.ct-ruota.is-in-moto .ct-ruota__lampada::after {
   animation: ct-lampada-corsa 0.6s linear infinite;
   animation-delay: calc(var(--i) * -0.025s);
 }
@@ -110,49 +143,41 @@
 @keyframes ct-lampada-corsa {
   0%,
   62% {
-    fill: var(--ct-lampada-spenta);
-    stroke: transparent;
+    opacity: 0;
   }
   75% {
-    fill: #fff;
-    stroke: rgba(255, 238, 170, 0.65);
+    opacity: 1;
   }
 }
 
-/* Una vincita, o un minigioco: tutte a raffica. */
+/* Una vincita, o un minigioco: tutte a raffica, bianche e d'oro. */
 .ct-ruota.is-luci-vinto .ct-ruota__lampada {
-  animation: ct-lampada-festa 0.24s steps(1, end) infinite;
+  --accesa: #fff;
+  --alone: rgba(255, 226, 130, 0.75);
+  background: var(--ct-oro);
 }
 
-.ct-ruota.is-luci-vinto .ct-ruota__lampada.is-pari {
+.ct-ruota.is-luci-vinto .ct-ruota__lampada::after {
+  animation: ct-lampada-turno 0.24s steps(1, end) infinite;
+}
+
+.ct-ruota.is-luci-vinto .ct-ruota__lampada.is-pari::after {
   animation-delay: -0.12s;
-}
-
-@keyframes ct-lampada-festa {
-  0% {
-    fill: #fff;
-    stroke: rgba(255, 226, 130, 0.75);
-  }
-  50% {
-    fill: var(--ct-oro);
-    stroke: transparent;
-  }
 }
 
 /* Quando non torna niente: un respiro lilla, piano, e si torna al turno. Niente lampi. */
 .ct-ruota.is-luci-calma .ct-ruota__lampada {
+  --accesa: #d9ccff;
+  --alone: rgba(201, 184, 255, 0.55);
+}
+
+.ct-ruota.is-luci-calma .ct-ruota__lampada::after {
   animation: ct-lampada-calma 1.6s ease-in-out both;
 }
 
 @keyframes ct-lampada-calma {
-  0%,
-  100% {
-    fill: var(--ct-lampada-spenta);
-    stroke: transparent;
-  }
   45% {
-    fill: #d9ccff;
-    stroke: rgba(201, 184, 255, 0.55);
+    opacity: 1;
   }
 }
 
@@ -274,13 +299,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ct-ruota .ct-ruota__lampada {
+  .ct-ruota .ct-ruota__lampada::after {
     animation: none !important;
   }
 
-  .ct-ruota.is-luci-attesa .ct-ruota__lampada.is-pari,
-  .ct-ruota.is-luci-vinto .ct-ruota__lampada {
-    fill: var(--ct-lampada);
+  .ct-ruota.is-luci-attesa .ct-ruota__lampada.is-pari::after,
+  .ct-ruota.is-luci-vinto .ct-ruota__lampada::after {
+    opacity: 1;
   }
 
   .ct-ruota__invito,
@@ -326,18 +351,8 @@
 }
 
 .ct-ruota.is-fortunata.is-luci-vinto .ct-ruota__lampada {
-  animation-name: ct-lampada-fortuna;
-}
-
-@keyframes ct-lampada-fortuna {
-  0% {
-    fill: #fff;
-    stroke: rgba(150, 255, 190, 0.8);
-  }
-  50% {
-    fill: #46e08f;
-    stroke: rgba(255, 226, 130, 0.6);
-  }
+  --alone: rgba(150, 255, 190, 0.8);
+  background: #46e08f;
 }
 
 @media (prefers-reduced-motion: reduce) {

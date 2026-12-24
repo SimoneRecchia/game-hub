@@ -215,6 +215,11 @@ svg {
  *
  * Fra le schede non c'e' transizione: il cambio e' immediato, come in iOS.
  */
+/* Le fotografie non prendono i tocchi: chi tocca mentre la schermata entra tocca quella nuova. */
+::view-transition {
+  pointer-events: none;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--dur-push);

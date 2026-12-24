@@ -210,8 +210,10 @@ html[data-transizione] .tabbar {
     animation: none;
   }
 
-  .tabbar__voce:not(.is-attiva):hover {
-    color: var(--label);
+  @media (hover: hover) {
+    .tabbar__voce:not(.is-attiva):hover {
+      color: var(--label);
+    }
   }
 
   .tabbar__nome {
@@ -304,9 +306,11 @@ html[data-transizione] .tabbar {
     color var(--dur-fast) var(--ease-out);
 }
 
-.laterale__famiglia:hover {
-  background: var(--fill-quaternary);
-  color: var(--label);
+@media (hover: hover) {
+  .laterale__famiglia:hover {
+    background: var(--fill-quaternary);
+    color: var(--label);
+  }
 }
 
 .laterale__famiglia:focus-visible {
@@ -362,8 +366,10 @@ html[data-transizione] .tabbar {
   color: var(--colore, var(--brand));
 }
 
-.laterale__voce:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .laterale__voce:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .laterale__voce.is-attiva {
@@ -395,8 +401,10 @@ html[data-transizione] .tabbar {
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.laterale__io:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .laterale__io:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .laterale__io.is-attiva {
