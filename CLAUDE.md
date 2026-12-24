@@ -3671,7 +3671,7 @@ Nelle classifiche niente scorre piu' di lato, e nemmeno nelle Libere, dove le
 libere erano un carosello e ora sono una griglia, e gli amici dell'eroe sono
 cinque posti fissi: oltre il quarto c'e' un tondo con il numero.
 
-**La cartina muta e' un SVG, non una libreria.** In Mercatore
+**La cartina muta e' un canvas, non una libreria.** In Mercatore
 (`cartina/geometria.ts`), come le cartine dei telefoni: conserva le forme a ogni
 scala. La proiezione di prima accorciava le longitudini del coseno della
 latitudine di mezzo della vista, e fuori da quella latitudine il mondo si vedeva
@@ -3681,9 +3681,25 @@ un giro, e il ritaglio tiene quel che si vede. I riquadri lo sanno
 (`arcoMinimo`, `giroPrincipale`): la Russia arriva al 180 e lo passa di un niente
 per l'arrotondamento, e prima il suo riquadro era il mondo intero e il suo nome
 cadeva fuori dalla cartina. Si sposta e si ingrandisce con i pointer event, e un
-tocco cerca il paese anche attorno al dito (`elementsFromPoint` su due anelli di
-punti; fiumi, laghi e pallini con `piuVicino`): un dito e' piu' grande di Malta.
+tocco cerca il paese anche attorno al dito (`formaVicina`, due anelli di punti;
+fiumi, laghi e pallini con `piuVicino`): un dito e' piu' grande di Malta.
 Sotto `SUPERFICIE_MINIMA_CARTINA` un paese non si chiede.
+
+**Muovere la cartina non la ridisegna.** Era un SVG di centomila punti con
+`non-scaling-stroke`, e ogni passo del dito rifaceva tutti i tracciati, e il
+render di React con loro: centoquaranta millesimi a passo su un telefono medio.
+Ora `Pittore` (`cartina/pittore.ts`) tiene un'immagine piu' larga dello schermo e
+un gesto ne cambia solo il `transform`, senza passare dallo stato di React. Si
+ridisegna quando l'immagine non basta piu' (`basta`: il bordo, o piu' di
+`INGRANDITA`), in fretta, con meno pixel e meno punti; e quando ci si ferma,
+nitida, in un Web Worker (`nitida.ts`), che manda l'immagine finita. Dove il
+worker non sa disegnare (iOS prima del 17) la fa la pagina. Le forme hanno i
+punti che servono a ogni scala (`forme.ts`, Douglas-Peucker fatto una volta), i
+tratti fuori dallo schermo si saltano, e coste e confini si tracciano una volta
+sola dagli archi di TopoJSON (`lineeDi`): i contorni sono quel che costa di piu'.
+I fogli sono quattro, perché scegliere un paese ne ridisegni uno e non il mondo,
+e il lampeggio sia solo l'opacita' del suo foglio. Un canvas non legge `var()`:
+i colori li legge `leggiColori` dai token, e li rilegge quando cambia il tema.
 
 **La cartina e' una carta politica.** Cinque tinte pastello (`--carta-tinta-*`),
 e due paesi che confinano non hanno mai la stessa: i confini di world-atlas sono
@@ -3693,11 +3709,11 @@ ventina di millisecondi. Sui 235 paesi del mondo cinque tinte bastano sempre, e
 vengono usate lo stesso numero di volte. I confini sono un filo scuro intero:
 erano bianchi su un colore solo, disegnati con `paint-order: stroke`, e il paese
 disegnato dopo ne copriva meta': sul telefono restava mezzo pixel bianco su una
-terra quasi bianca. Sotto le terre corre la riva, le terre ancora una volta con
-un tratto largo d'acqua piu' scura (`cartina__riva`, un tracciato solo), e sul
-mare il reticolo ogni trenta gradi. Fra le tinte non c'e' il lilla: il colore di
-una scelta e' l'indaco, e gli stati (`is-mostra`, `is-altro`, il passaggio del
-mouse) lo mescolano alla tinta del paese (`--terra`).
+terra quasi bianca. Sotto le terre corre la riva, le coste con un tratto largo
+d'acqua piu' scura, e sul mare il reticolo ogni trenta gradi. Fra le tinte non
+c'e' il lilla: il colore di una scelta e' l'indaco, e gli stati (`mostra`,
+`altro`, il passaggio del mouse) lo stendono trasparente sulla tinta del paese
+(`COPRE_TERRA`).
 
 **Il pizzico del trackpad e' una rotella con il ctrl.** Chrome, Firefox ed Edge
 lo mandano cosi', a passi piccoli; Safari con i suoi GestureEvent, con la scala.
