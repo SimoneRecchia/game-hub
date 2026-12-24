@@ -1,5 +1,5 @@
 /**
- * Le geometrie della cartina muta: da Natural Earth ai tracciati SVG.
+ * Le geometrie della cartina muta: da Natural Earth alle coordinate del disegno.
  *
  * I confini dei paesi e i mari arrivano da jsDelivr (vedi `URL_CONFINI` e
  * `URL_ACQUE`): i confini sempre, i mari solo quando servono — sono mezzo mega
@@ -20,7 +20,8 @@
 
 import { api } from '@/lib/api'
 import { URL_ACQUE, URL_CONFINI, decodificaLinea, type GeometrieQuiz } from '@shared/quiz-dati'
-import { coloriVicini, forme, partiPrincipali, poligoniGeoJson, type Poligono, type Topologia } from '@shared/topojson'
+import { coloriVicini, forme, lineeDi, partiPrincipali, poligoniGeoJson, type Poligono, type Topologia } from '@shared/topojson'
+import type { FormaCartina } from './forme'
 
 export type PuntoXY = [number, number]
 
@@ -44,7 +45,14 @@ export interface Tratti {
   linee: Array<Array<[number, number]>>
 }
 
-let paesi: Promise<Luogo[]> | null = null
+/** I paesi, e le linee della carta: le coste e i confini, ognuno una volta sola. */
+export interface Mondo {
+  paesi: Luogo[]
+  coste: Array<Array<[number, number]>>
+  confini: Array<Array<[number, number]>>
+}
+
+let mondo: Promise<Mondo> | null = null
 let acque: Promise<Luogo[]> | null = null
 let geometrie: { versione: string; promessa: Promise<{ fiumi: Map<string, Tratti>; laghi: Map<string, Tratti> }> } | null =
   null
@@ -56,24 +64,25 @@ async function scarica<T>(url: string): Promise<T> {
 }
 
 /** I paesi del mondo, con l'identificativo della cartina: "n" e il codice numerico. */
-export function caricaPaesi(): Promise<Luogo[]> {
-  paesi ??= scarica<Topologia>(URL_CONFINI)
+export function caricaMondo(): Promise<Mondo> {
+  mondo ??= scarica<Topologia>(URL_CONFINI)
     .then((topo) => {
       const elenco = forme(topo, 'countries')
       const tinte = coloriVicini(elenco, TINTE_PAESI)
-      return elenco.map((f) => ({
+      const paesi = elenco.map((f) => ({
         id: `n${f.id}`,
         nome: f.nome,
         poligoni: f.poligoni,
         principali: partiPrincipali(f.poligoni),
         tinta: tinte.get(f.id),
       }))
+      return { paesi, ...lineeDi(topo, elenco) }
     })
     .catch((e) => {
-      paesi = null
+      mondo = null
       throw e
     })
-  return paesi
+  return mondo
 }
 
 interface GeoJsonMari {
@@ -208,40 +217,6 @@ function giri(punti: readonly PuntoXY[], p: Proiezione): number[] {
   const esito: number[] = []
   for (const k of [-360, 0, 360]) if (max + k > p.ovest && min + k < p.est) esito.push(k)
   return esito
-}
-
-function d(punti: readonly PuntoXY[], k: number, tolleranza: number, chiusa: boolean): string {
-  let testo = ''
-  let [ux, uy] = punti[0]
-  testo += `M${(ux + k).toFixed(3)} ${uy.toFixed(3)}`
-  for (let i = 1; i < punti.length; i += 1) {
-    const [x, y] = punti[i]
-    if (Math.abs(x - ux) + Math.abs(y - uy) < tolleranza && i < punti.length - 1) continue
-    testo += `L${(x + k).toFixed(3)} ${y.toFixed(3)}`
-    ux = x
-    uy = y
-  }
-  return chiusa ? `${testo}Z` : testo
-}
-
-/**
- * Il tracciato SVG di poligoni o linee: i punti piu' vicini della tolleranza
- * al precedente si saltano — a scala di continente la meta' dei punti cade
- * nello stesso pixel — e ogni anello si ripete ai giri che servono.
- */
-export function tracciato(
-  parti: ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
-  p: Proiezione,
-  tolleranza: number,
-  chiusa = true,
-): string {
-  const pezzi: string[] = []
-  for (const parte of parti) {
-    if (parte.length < 2) continue
-    const punti = srotolata(parte, p)
-    for (const k of giri(punti, p)) pezzi.push(d(punti, k, tolleranza, chiusa))
-  }
-  return pezzi.join('')
 }
 
 /** Gli anelli di un luogo: il bordo di ogni poligono e i suoi buchi. */
@@ -465,6 +440,50 @@ export function piuVicino(x: number, y: number, raggio: number, posti: readonly 
         distanza = d
         migliore = posto.id
       }
+    }
+  }
+  return migliore
+}
+
+/** La forma che sta sotto un punto: l'ultima disegnata, se ce n'e' piu' d'una. I buchi non contano. */
+export function formaSotto(x: number, y: number, forme: readonly FormaCartina[]): string | null {
+  for (let i = forme.length - 1; i >= 0; i -= 1) {
+    let si = false
+    for (const a of forme[i].anelli) {
+      if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && dentro(x, y, a.punti)) si = !si
+    }
+    if (si) return forme[i].id
+  }
+  return null
+}
+
+/** Attorno al dito, in pixel: due giri di punti, e quanto conta ognuno. */
+const GIRI_DEL_DITO: ReadonlyArray<readonly [number, number]> = [
+  [9, 2],
+  [16, 1],
+]
+
+/**
+ * Il paese o il mare che si voleva toccare: quello sotto il dito, o se li' non
+ * ce n'e' il posto che compare piu' spesso nei due giri di punti attorno.
+ */
+export function formaVicina(x: number, y: number, k: number, forme: readonly FormaCartina[]): string | null {
+  const diretta = formaSotto(x, y, forme)
+  if (diretta) return diretta
+  const voti = new Map<string, number>()
+  for (const [raggio, peso] of GIRI_DEL_DITO) {
+    for (let i = 0; i < 12; i += 1) {
+      const angolo = (i / 12) * Math.PI * 2
+      const id = formaSotto(x + (Math.cos(angolo) * raggio) / k, y + (Math.sin(angolo) * raggio) / k, forme)
+      if (id) voti.set(id, (voti.get(id) ?? 0) + peso)
+    }
+  }
+  let migliore: string | null = null
+  let piu = 0
+  for (const [id, n] of voti) {
+    if (n > piu) {
+      piu = n
+      migliore = id
     }
   }
   return migliore

@@ -137,13 +137,17 @@ describe('lo Scarabeo classificato a turni contro il computer del giorno', () =>
     traguardo(b, numero, FORMATO_TRAGUARDO)
     const io = await b.giocatore('carla')
     const { leggii } = leggiiGemelliDa(numero, [{ tipo: 'passo' }])
-    // Le prime tessere del suo leggio in fila sulla stella: quasi mai una parola, e il test lo controlla. Il
-    // jolly e' JOLLY, e non un punto di domanda: scritto cosi', il giorno che il jolly era fra le prime quattro la
-    // posa non stava in piedi e il server la rifiutava prima del dizionario.
+    // Quattro tessere del suo leggio in fila sulla stella, le prime che non fanno una parola: certi giorni le
+    // prime quattro la facevano, e il test cadeva quel giorno solo. Il jolly e' JOLLY, e non un punto di domanda:
+    // scritto cosi' la posa non stava in piedi e il server la rifiutava prima del dizionario.
     const posa = leggii[1]
-      .slice(0, 4)
-      .map((l, i) => ({ r: 7, c: 5 + i, lettera: l === JOLLY ? 'a' : l, jolly: l === JOLLY }))
-    expect(dawg.contiene(posa.map((p) => p.lettera).join(''))).toBe(false)
+      .map((_, da, tutte) =>
+        [...tutte.slice(da), ...tutte.slice(0, da)]
+          .slice(0, 4)
+          .map((l, i) => ({ r: 7, c: 5 + i, lettera: l === JOLLY ? 'a' : l, jolly: l === JOLLY })),
+      )
+      .find((p) => !dawg.contiene(p.map((x) => x.lettera).join('')))!
+    expect(posa).toBeDefined()
     const r = await b.chiama<{ code: string; error: string }>('POST', '/scarabeo/passo', io, {
       risposta: { tipo: 'posa', posa },
     })

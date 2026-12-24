@@ -96,6 +96,19 @@ export function forme(topo: Topologia, oggetto: string): Forma[] {
   return [...perId.values()]
 }
 
+/**
+ * Le linee della carta, ognuna una volta: gli archi di un poligono solo sono
+ * coste, quelli di due sono confini. Disegnando i contorni paese per paese ogni
+ * confine verrebbe tracciato due volte, e la riva anche in mezzo alle terre.
+ */
+export function lineeDi(topo: Topologia, elenco: readonly Forma[]): { coste: Anello[]; confini: Anello[] } {
+  const usi = new Map<number, number>()
+  for (const f of elenco) for (const poligono of f.archi) for (const a of poligono) usi.set(a, (usi.get(a) ?? 0) + 1)
+  const archi = archiInGradi(topo)
+  const quelli = (vale: (n: number) => boolean) => [...usi].filter(([, n]) => vale(n)).map(([a]) => archi[a])
+  return { coste: quelli((n) => n === 1), confini: quelli((n) => n > 1) }
+}
+
 /** I poligoni di una geometria GeoJSON: e' il formato dei mari di Natural Earth. */
 export function poligoniGeoJson(geometria: { type: string; coordinates: unknown }): Poligono[] {
   if (geometria.type === 'Polygon') return [geometria.coordinates as Poligono]
