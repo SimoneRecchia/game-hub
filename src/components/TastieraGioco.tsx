@@ -40,7 +40,7 @@ export function TastieraLettere({
   azione: AzioneTastiera
 }) {
   return (
-    <div className={`keyboard ${className}`} role="group" aria-label="Tastiera">
+    <div className={`keyboard ${className}`} role="group" aria-label="Tastiera" data-tasti>
       {KEYBOARD_ROWS.map((riga, i) => (
         <div className="keyboard__row" key={i}>
           {riga.map((tasto) => {

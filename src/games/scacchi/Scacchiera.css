@@ -208,7 +208,7 @@
     box-shadow 0.1s;
 }
 
-.scc-promo__pezzo:is(:active, [data-premuto]) {
+.scc-promo__pezzo[data-premuto] {
   transform: translateY(3px);
   box-shadow: var(--ombra-tasto-giu);
 }

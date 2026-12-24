@@ -850,7 +850,7 @@
   transition: transform 0.12s var(--ease-out);
 }
 
-.bj-gettone:is(:active, [data-premuto]):not(:disabled) {
+.bj-gettone[data-premuto]:not(:disabled) {
   transform: translateY(3px);
 }
 
@@ -887,10 +887,10 @@
     box-shadow 0.12s var(--ease-out);
 }
 
-.bj-azzera:is(:active, [data-premuto]):not(:disabled),
-.bj-via:is(:active, [data-premuto]):not(:disabled),
-.bj-assicura:is(:active, [data-premuto]):not(:disabled),
-.bj-mossa:is(:active, [data-premuto]):not(:disabled) {
+.bj-azzera[data-premuto]:not(:disabled),
+.bj-via[data-premuto]:not(:disabled),
+.bj-assicura[data-premuto]:not(:disabled),
+.bj-mossa[data-premuto]:not(:disabled) {
   transform: translateY(3px);
   box-shadow:
     0 1px 0 #120c2b,

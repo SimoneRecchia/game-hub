@@ -30,7 +30,7 @@ export function Tastierino({
   onAiuti?: () => void
 }) {
   return (
-    <div className={`sud-tastierino${modoNote ? ' is-note' : ''}`}>
+    <div className={`sud-tastierino${modoNote ? ' is-note' : ''}`} data-tasti>
       <div className="sud-strumenti">
         <button type="button" className="sud-strumento" onClick={onAnnulla} disabled={!puoAnnullare} aria-label="Annulla">
           <IconAnnulla size={22} />

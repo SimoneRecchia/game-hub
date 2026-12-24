@@ -205,7 +205,7 @@
   transition: box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.chi-ce__invita:is(:active, [data-premuto]) {
+.chi-ce__invita[data-premuto] {
   animation: none;
   transform: translateY(3px);
   box-shadow: var(--ombra-tasto-giu);
@@ -248,7 +248,7 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.partita-biglietto:is(:active, [data-premuto]) {
+.partita-biglietto[data-premuto] {
   animation: none;
   transform: rotate(var(--giro)) translateY(3px);
 }
@@ -375,7 +375,7 @@
   stroke-width: 2.6;
 }
 
-.libere__lascia:is(:active, [data-premuto]) {
+.libere__lascia[data-premuto] {
   transform: translateY(2px);
   box-shadow: none;
 }
@@ -416,7 +416,7 @@
   transition: transform var(--dur-base) var(--ease-bounce);
 }
 
-.libere-gioco:is(:active, [data-premuto]) .libere-gioco__vetrino {
+.libere-gioco[data-premuto] .libere-gioco__vetrino {
   transform: scale(0.92) rotate(var(--giro));
 }
 

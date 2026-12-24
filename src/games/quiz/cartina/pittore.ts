@@ -27,11 +27,12 @@ import {
   pulisci,
   ritaglia,
   tondi,
-  tracciaConfini,
+  bordoAdesivo,
   type Carta,
+  type Penna,
   type Colori,
 } from './disegno'
-import type { Foglio, FormaCartina } from './forme'
+import type { Anello, Foglio, FormaCartina } from './forme'
 import type { Proiezione } from './geometria'
 import { apriNitida, disegnaNitida } from './nitida'
 import { disponi, type NomeForte, type NomePaese, type NomiDisposti } from './nomi'
@@ -84,11 +85,11 @@ function leggiColori(nodo: HTMLElement): Colori {
 }
 
 /** Quanto copre ogni stato, sulle terre e sui mari: sotto si vede la carta. Zero, non si disegna. */
-const COPRE_TERRA: Record<StatoPosto, number> = { giusta: 1, scelta: 1, sbagliata: 1, mostra: 0.38, altro: 0.26, accettata: 0 }
+const COPRE_TERRA: Record<StatoPosto, number> = { giusta: 1, scelta: 1, sbagliata: 1, mostra: 0.6, altro: 0.6, accettata: 0 }
 const COPRE_ACQUA: Record<StatoPosto, number> = {
-  giusta: 0.55,
-  scelta: 0.55,
-  sbagliata: 0.45,
+  giusta: 0.85,
+  scelta: 0.85,
+  sbagliata: 0.75,
   accettata: 0.3,
   altro: 0.22,
   mostra: 0,
@@ -96,6 +97,34 @@ const COPRE_ACQUA: Record<StatoPosto, number> = {
 
 /** Lo stato che ha un foglio suo, perché si anima. */
 const vivo = (s: StatoPosto) => s === 'giusta' || s === 'scelta'
+
+/** Quel che si e' scelto e com'e' andata: un adesivo sulla carta, e non una tinta. */
+const forte = (s: StatoPosto) => vivo(s) || s === 'sbagliata'
+
+/** Sotto questi pixel un posto acceso ha anche un cerchio attorno: Malta, da lontano, e' un puntino. */
+const PICCOLO = 20
+
+/** L'isola piu' grande di una forma: e' quella che si vede. */
+function principale(forma: FormaCartina): Anello | undefined {
+  const lato = (a: Anello) => Math.max(a.x1 - a.x0, a.y1 - a.y0)
+  return forma.anelli.reduce<Anello | undefined>((m, a) => (m && lato(m) >= lato(a) ? m : a), undefined)
+}
+
+function piccola(forma: FormaCartina, f: Foglio): boolean {
+  const a = principale(forma)
+  return !!a && Math.max(a.x1 - a.x0, a.y1 - a.y0) * f.k < PICCOLO
+}
+
+function cerchia(g: Penna, forma: FormaCartina, f: Foglio, tinta: string, colori: Colori): void {
+  const a = principale(forma)
+  if (!a) return
+  const t = new Path2D()
+  t.arc(((a.x0 + a.x1) / 2) * f.k + f.x, ((a.y0 + a.y1) / 2) * f.k + f.y, 19, 0, Math.PI * 2)
+  bordoAdesivo(g, t, 7, colori)
+  g.strokeStyle = tinta
+  g.lineWidth = 4
+  g.stroke(t)
+}
 
 const facile = (t: number) => 1 - (1 - t) ** 3
 
@@ -383,20 +412,18 @@ export class Pittore {
     // I nomi dei paesi di contorno: scritti sulla carta, con un alone del colore della terra.
     const g = this.sopra('nomi', this.disposti.paesi.length > 0)
     if (!g) return
-    g.font = `600 10px ${this.carattere}`
+    g.font = `800 10px ${this.carattere}`
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.lineJoin = 'round'
     g.lineWidth = 2.5
-    g.strokeStyle = colori.terra
+    g.strokeStyle = colori.alone
     g.fillStyle = colori.nome
     for (const n of this.disposti.paesi) {
       const x = n.xy[0] * f.k + f.x
       const y = n.xy[1] * f.k + f.y
       if (x < -120 || y < -20 || x > f.w + 120 || y > f.h + 20) continue
-      g.globalAlpha = 0.75
       g.strokeText(n.testo, x, y)
-      g.globalAlpha = 1
       g.fillText(n.testo, x, y)
     }
   }
@@ -411,7 +438,7 @@ export class Pittore {
     const f = this.foglio!
     const colori = this.colori!
     const colore = (s: StatoPosto) =>
-      s === 'giusta' || s === 'accettata' ? colori.verde : s === 'sbagliata' ? colori.rosso : colori.marca
+      s === 'giusta' || s === 'accettata' ? colori.giusta : s === 'sbagliata' ? colori.sbagliata : colori.scelta
     const trova = (forme: readonly FormaCartina[], id: string) => forme.find((x) => x.id === id)
     const campisci = (forma: FormaCartina, tinta: string, quanto: number) => {
       const t = insieme([forma], f)
@@ -425,14 +452,22 @@ export class Pittore {
     g.save()
     ritaglia(g, this.mondo, f)
     let mari = 0
-    const mare = (id: string, tinta: string, quanto: number) => {
+    const mare = (id: string, tinta: string, quanto: number, adesivo = false) => {
       const forma = quanto > 0 && trova(c.acque, id)
       if (!forma) return
+      if (adesivo) {
+        // Il bordo resta fuori dal mare: dentro si vede l'acqua sotto il colore.
+        const t = insieme([forma], f)
+        bordoAdesivo(g, t, 5, colori)
+        g.globalCompositeOperation = 'destination-out'
+        g.fill(t)
+        g.globalCompositeOperation = 'source-over'
+      }
       campisci(forma, tinta, quanto)
       mari += 1
     }
-    for (const [id, s] of stati) mare(id, colore(s), COPRE_ACQUA[s])
-    if (sfiorato) mare(sfiorato, colori.marca, 0.14)
+    for (const [id, s] of stati) mare(id, colore(s), COPRE_ACQUA[s], forte(s))
+    if (sfiorato) mare(sfiorato, colori.scelta, 0.24)
     if (mari > 0) {
       g.globalCompositeOperation = 'destination-out'
       g.fillStyle = '#000'
@@ -444,18 +479,33 @@ export class Pittore {
     g.lineJoin = 'round'
     for (const [id, s] of stati) {
       const forma = COPRE_TERRA[s] > 0 && trova(c.paesi, id)
-      if (forma) tracciaConfini(g, [campisci(forma, colore(s), COPRE_TERRA[s])], colori)
+      if (!forma) continue
+      if (forte(s)) {
+        if (piccola(forma, f)) cerchia(g, forma, f, colore(s), colori)
+        bordoAdesivo(g, insieme([forma], f), 5, colori)
+      }
+      // I paesi di contorno si schiariscono, con il filo della scelta: una velatura d'indaco sulle tinte le faceva marroni.
+      const t = campisci(forma, forte(s) ? colore(s) : colori.bordo, COPRE_TERRA[s])
+      if (forte(s)) continue
+      g.strokeStyle = colore(s)
+      g.lineWidth = 1.8
+      g.stroke(t)
     }
     if (sfiorato) {
       const forma = trova(c.paesi, sfiorato)
-      if (forma) campisci(forma, colori.marca, 0.16)
+      if (forma) campisci(forma, colori.scelta, 0.28)
     }
 
     for (const [id, s] of stati) {
       if (s === 'mostra' || s === 'accettata') continue
       const forma = trova(c.laghi, id)
       if (!forma) continue
-      const t = s === 'altro' ? insieme([forma], f) : campisci(forma, colore(s), 1)
+      const t = insieme([forma], f)
+      if (forte(s)) {
+        if (piccola(forma, f)) cerchia(g, forma, f, colore(s), colori)
+        bordoAdesivo(g, t, 5, colori)
+        campisci(forma, colore(s), 1)
+      }
       g.strokeStyle = colore(s)
       g.lineWidth = 1.4
       g.stroke(t)
@@ -465,17 +515,22 @@ export class Pittore {
       if (s === 'mostra' || s === 'accettata') continue
       const forma = trova(c.fiumi, id)
       if (!forma) continue
+      const t = insieme([forma], f)
+      if (forte(s)) bordoAdesivo(g, t, 7.5, colori)
       g.strokeStyle = colore(s)
-      g.lineWidth = s === 'altro' ? 3 : 4
-      g.stroke(insieme([forma], f))
+      g.lineWidth = s === 'altro' ? 3 : 4.5
+      g.stroke(t)
     }
     for (const [id, s] of stati) {
       const q = c.pallini.filter((x) => x.id === id)
       if (q.length === 0) continue
-      g.fillStyle = colori.confine
-      g.fill(tondi(q, 6.5, f))
+      const raggio = forte(s) ? 6.5 : 4.5
+      g.fillStyle = colori.costa
+      g.fill(tondi(q, raggio + 4, f))
+      g.fillStyle = colori.bordo
+      g.fill(tondi(q, raggio + 2.25, f))
       g.fillStyle = s === 'accettata' ? colori.pallino : colore(s)
-      g.fill(tondi(q, 4.5, f))
+      g.fill(tondi(q, raggio, f))
     }
     g.restore()
   }

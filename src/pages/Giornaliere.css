@@ -318,7 +318,7 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.timbro:is(:active, [data-premuto]) {
+.timbro[data-premuto] {
   transform: scale(0.92) rotate(-3deg);
 }
 
@@ -416,7 +416,7 @@
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.carta-oggi:is(:active, [data-premuto]) {
+.carta-oggi[data-premuto] {
   transform: translateY(4px);
   box-shadow: 0 1px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.65);
 }
@@ -612,7 +612,7 @@
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.finita__tasto:is(:active, [data-premuto]) {
+.finita__tasto[data-premuto] {
   transform: translateY(3px);
   box-shadow: var(--ombra-tasto-giu);
 }

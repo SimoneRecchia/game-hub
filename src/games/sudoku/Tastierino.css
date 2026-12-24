@@ -9,6 +9,8 @@
   --sud-tasto: light-dark(#fffdf7, #fff6e0);
   --sud-spento: #d9d3ea;
   --sud-spento: light-dark(#d9d3ea, #aaa4c9);
+  /* Un dito che scivola di poco e' un tasto premuto, non uno scorrimento (premuto.ts). */
+  touch-action: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -48,7 +50,7 @@
     background-color 150ms var(--ease-out);
 }
 
-.sud-strumento:is(:active, [data-premuto]):not(:disabled) {
+.sud-strumento[data-premuto]:not(:disabled) {
   transform: translateY(3px);
   box-shadow: var(--ombra-tasto-giu);
 }
@@ -117,7 +119,7 @@
     box-shadow 80ms var(--ease-out);
 }
 
-.sud-cifra:is(:active, [data-premuto]):not(:disabled) {
+.sud-cifra[data-premuto]:not(:disabled) {
   transform: translateY(3px);
   box-shadow: var(--ombra-tasto-giu);
 }

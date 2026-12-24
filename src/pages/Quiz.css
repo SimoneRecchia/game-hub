@@ -61,7 +61,7 @@
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.quiz-materia:is(:active, [data-premuto]) {
+.quiz-materia[data-premuto] {
   transform: translateY(3px);
   box-shadow:
     inset 0 0 0 var(--filo) var(--ink),
@@ -135,7 +135,7 @@
   transition: transform 90ms var(--ease-out);
 }
 
-.quiz-ancora:is(:active, [data-premuto]) {
+.quiz-ancora[data-premuto] {
   transform: translateY(2px);
 }
 
@@ -214,7 +214,7 @@
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.quiz-tessera:is(:active, [data-premuto]) {
+.quiz-tessera[data-premuto] {
   transform: translateY(3px);
   box-shadow:
     inset 0 0 0 var(--filo) var(--ink),
@@ -331,7 +331,7 @@
     transform 90ms var(--ease-out);
 }
 
-.quiz-zona-tessera:is(:active, [data-premuto]):not(:disabled) {
+.quiz-zona-tessera[data-premuto]:not(:disabled) {
   transform: scale(0.97);
 }
 

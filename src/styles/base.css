@@ -121,7 +121,7 @@ svg {
 }
 
 /*
- * Premuto. Ogni foglio scrive la pressione come `:is(:active, [data-premuto])`:
+ * Premuto. Ogni foglio scrive la pressione come `[data-premuto]`:
  * l'attributo lo mette `src/lib/premuto.ts` appena il dito tocca, perché
  * `:active` sul telefono arrivava tardi, a volte solo alzando il dito.
  *
@@ -136,7 +136,7 @@ svg {
   transition-duration: 0s !important;
 }
 
-:where(button, a[href], summary):where(:active, [data-premuto]):where(
+:where(button, a[href], summary)[data-premuto]:where(
     :not(:disabled, [class*='velo'], [class*='scrim'])
   ) {
   transform: translateY(2px);

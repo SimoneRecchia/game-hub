@@ -587,53 +587,67 @@
   --rallenty-velo: light-dark(rgba(60, 150, 220, 0.22), rgba(90, 190, 255, 0.2));
 
   /* ---- La cartina muta del quiz ----
-     Un atlante di scuola: mare azzurro chiaro con il reticolo, e una carta
-     politica, cinque tinte pastello che due paesi vicini non hanno mai uguali
-     (`coloriVicini`), con i confini scuri e la riva d'acqua bassa lungo le
-     coste. Prima le terre erano tutte di un colore, con i confini bianchi, e
-     sul telefono i confini non si vedevano. In scuro le terre restano piu'
-     chiare del mare, altrimenti i paesi sparirebbero nel buio. La scelta e'
-     indaco come ogni selezione dell'app; giusto e sbagliato sono il verde e il
-     rosso di sempre: per questo fra le tinte non c'e' il lilla. */
-  --carta-mare: #d4eaf5;
-  --carta-mare: light-dark(#d4eaf5, #0f2536);
-  --carta-terra: #f5ecd9;
-  --carta-terra: light-dark(#f5ecd9, #334250);
-  --carta-tinta-0: #f6e8c6;
-  --carta-tinta-0: light-dark(#f6e8c6, #4a566b);
-  --carta-tinta-1: #dde8c3;
-  --carta-tinta-1: light-dark(#dde8c3, #3f5a4b);
-  --carta-tinta-2: #f7d8bd;
-  --carta-tinta-2: light-dark(#f7d8bd, #5e4c40);
-  --carta-tinta-3: #f1d5d8;
-  --carta-tinta-3: light-dark(#f1d5d8, #594861);
-  --carta-tinta-4: #eee3ad;
-  --carta-tinta-4: light-dark(#eee3ad, #58573a);
-  --carta-confine: rgba(92, 70, 44, 0.55);
-  --carta-confine: light-dark(rgba(92, 70, 44, 0.55), rgba(225, 235, 245, 0.34));
-  /* La riva, un filo d'acqua piu' scura attorno alle terre, e il reticolo dei meridiani. */
-  --carta-riva: rgba(52, 128, 178, 0.42);
-  --carta-riva: light-dark(rgba(52, 128, 178, 0.42), rgba(120, 190, 232, 0.3));
-  --carta-reticolo: rgba(52, 118, 160, 0.16);
-  --carta-reticolo: light-dark(rgba(52, 118, 160, 0.16), rgba(140, 200, 235, 0.09));
-  --carta-costa: rgba(40, 90, 120, 0.35);
-  --carta-costa: light-dark(rgba(40, 90, 120, 0.35), rgba(150, 205, 235, 0.25));
+     Una pagina dell'album: terre a colori pieni ritagliate con il filo
+     d'inchiostro, sul mare celeste. Le tinte sono cinque, quelle degli adesivi,
+     e due paesi vicini non le hanno mai uguali (`coloriVicini`). In scuro
+     restano a colori, un gradino piu' basse, sul blu notte della pagina:
+     erano grigi spenti, e la mappa sembrava di un'altra app. La scelta e'
+     indaco come ogni selezione, ma con un indaco suo: quello dell'app in scuro
+     e' un lilla chiaro, e fra le tinte pastello non si vedrebbe. Per la stessa
+     ragione fra le tinte non c'e' il lilla. */
+  --carta-mare: #c3e6fa;
+  --carta-mare: light-dark(#c3e6fa, #2f4488);
+  --carta-terra: #ffe7a8;
+  --carta-terra: light-dark(#ffe7a8, #d9b768);
+  --carta-tinta-0: #ffe08c;
+  --carta-tinta-0: light-dark(#ffe08c, #e2be66);
+  --carta-tinta-1: #b8ecc8;
+  --carta-tinta-1: light-dark(#b8ecc8, #7cc79e);
+  --carta-tinta-2: #ffcba6;
+  --carta-tinta-2: light-dark(#ffcba6, #e2a07c);
+  --carta-tinta-3: #ffc2d1;
+  --carta-tinta-3: light-dark(#ffc2d1, #d990a8);
+  --carta-tinta-4: #dcec9e;
+  --carta-tinta-4: light-dark(#dcec9e, #b3c670);
+  /* I confini sono un filo d'inchiostro leggero, le coste il filo pieno. */
+  --carta-confine: rgba(42, 31, 92, 0.5);
+  --carta-confine: light-dark(rgba(42, 31, 92, 0.5), rgba(18, 12, 43, 0.6));
+  --carta-costa: #2a1f5c;
+  --carta-costa: light-dark(#2a1f5c, #120c2b);
+  /* La riva, acqua bassa e chiara attorno alle terre, e il reticolo dei meridiani. */
+  --carta-riva: rgba(255, 255, 255, 0.75);
+  --carta-riva: light-dark(rgba(255, 255, 255, 0.75), rgba(134, 170, 255, 0.32));
+  --carta-reticolo: rgba(42, 31, 92, 0.1);
+  --carta-reticolo: light-dark(rgba(42, 31, 92, 0.1), rgba(180, 200, 255, 0.12));
   /* Le terre fuori dalla zona della partita: ci sono, ma spente. */
-  --carta-terra-fuori: #ece8e0;
-  --carta-terra-fuori: light-dark(#ece8e0, #29333d);
+  --carta-terra-fuori: #e6e0f1;
+  --carta-terra-fuori: light-dark(#e6e0f1, #4f4a86);
   /* Oltre il bordo del mondo, quando lo si guarda tutto da lontano: mare aperto, un po' piu' fondo. */
-  --carta-fuori: #c6e0ee;
-  --carta-fuori: light-dark(#c6e0ee, #0b1c2a);
+  --carta-fuori: #acd8f3;
+  --carta-fuori: light-dark(#acd8f3, #27376f);
   /* Fiumi e laghi: l'azzurro del mare, piu' deciso per farsi vedere sulla terra. */
-  --carta-fiume: #5aa6d6;
-  --carta-fiume: light-dark(#5aa6d6, #5fb0e0);
-  --carta-fiume-spento: rgba(90, 166, 214, 0.45);
-  --carta-fiume-spento: light-dark(rgba(90, 166, 214, 0.45), rgba(95, 176, 224, 0.35));
-  --carta-lago: #bfe0f1;
-  --carta-lago: light-dark(#bfe0f1, #17344a);
-  /* I pallini di capitali e città. */
-  --carta-pallino: #6a5a45;
-  --carta-pallino: light-dark(#6a5a45, #d9cbb5);
+  --carta-fiume: #2f8be0;
+  --carta-fiume: light-dark(#2f8be0, #2c5fc4);
+  --carta-fiume-spento: rgba(47, 139, 224, 0.5);
+  --carta-fiume-spento: light-dark(rgba(47, 139, 224, 0.5), rgba(44, 95, 196, 0.55));
+  --carta-lago: #a3d7f5;
+  --carta-lago: light-dark(#a3d7f5, #3a56a6);
+  /* I pallini di capitali e città, e i nomi scritti sulla carta con il loro alone. */
+  --carta-pallino: #2a1f5c;
+  --carta-pallino: light-dark(#2a1f5c, #120c2b);
+  --carta-nome: #2a1f5c;
+  --carta-nome: light-dark(#2a1f5c, #fffbf2);
+  --carta-alone: rgba(255, 251, 242, 0.8);
+  --carta-alone: light-dark(rgba(255, 251, 242, 0.8), rgba(18, 12, 43, 0.72));
+  /* Quel che e' scelto, giusto e sbagliato: un adesivo, con il bordo bianco e il filo d'inchiostro. */
+  --carta-scelta: #4f46e5;
+  --carta-scelta: light-dark(#4f46e5, #4f46e5);
+  --carta-giusta: #17a85b;
+  --carta-giusta: light-dark(#17a85b, #1fbf6b);
+  --carta-sbagliata: #e5383b;
+  --carta-sbagliata: light-dark(#e5383b, #f04a4d);
+  --carta-bordo: #ffffff;
+  --carta-bordo: light-dark(#ffffff, #fffbf2);
 
   /* ---- La carta delle domande del quiz ----
      Il reticolo di un atlante sulla carta della domanda, appena accennato, e

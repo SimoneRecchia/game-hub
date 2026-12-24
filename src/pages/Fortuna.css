@@ -13,7 +13,7 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.saldo-fortuna:is(:active, [data-premuto]) {
+.saldo-fortuna[data-premuto] {
   transform: translateY(3px);
 }
 
@@ -169,7 +169,7 @@
   height: 122px;
 }
 
-.fortuna-carta:is(:active, [data-premuto]) {
+.fortuna-carta[data-premuto] {
   transform: rotate(var(--giro)) translate(3px, 3px);
   box-shadow:
     1px 1px 0 #120c2b,
