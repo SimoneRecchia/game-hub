@@ -155,28 +155,30 @@ function Posizione({ anteprima }: { anteprima: AnteprimaClassifica }) {
 /** La corona del primo: un disegno solo, d'oro, con la luce che ci passa sopra. */
 function Corona() {
   return (
-    <svg className="cl-gen__corona" viewBox="0 0 48 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="cl-corona-oro" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe48a" />
-          <stop offset="0.55" stopColor="#f2b51c" />
-          <stop offset="1" stopColor="#c98a06" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M4 28 L2 8 L14 17 L24 3 L34 17 L46 8 L44 28 Z"
-        fill="url(#cl-corona-oro)"
-        stroke="#a86f00"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      <circle cx="2.5" cy="7.5" r="2.6" fill="#ffd34d" />
-      <circle cx="24" cy="3" r="2.8" fill="#ffd34d" />
-      <circle cx="45.5" cy="7.5" r="2.6" fill="#ffd34d" />
-      <circle cx="24" cy="21" r="2.6" fill="#ef4444" />
-      <circle cx="13" cy="22.5" r="1.8" fill="#3b82f6" />
-      <circle cx="35" cy="22.5" r="1.8" fill="#22c55e" />
-    </svg>
+    <span className="cl-gen__corona" aria-hidden="true">
+      <svg viewBox="0 0 48 32">
+        <defs>
+          <linearGradient id="cl-corona-oro" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffe48a" />
+            <stop offset="0.55" stopColor="#f2b51c" />
+            <stop offset="1" stopColor="#c98a06" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M4 28 L2 8 L14 17 L24 3 L34 17 L46 8 L44 28 Z"
+          fill="url(#cl-corona-oro)"
+          stroke="#a86f00"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <circle cx="2.5" cy="7.5" r="2.6" fill="#ffd34d" />
+        <circle cx="24" cy="3" r="2.8" fill="#ffd34d" />
+        <circle cx="45.5" cy="7.5" r="2.6" fill="#ffd34d" />
+        <circle cx="24" cy="21" r="2.6" fill="#ef4444" />
+        <circle cx="13" cy="22.5" r="1.8" fill="#3b82f6" />
+        <circle cx="35" cy="22.5" r="1.8" fill="#22c55e" />
+      </svg>
+    </span>
   )
 }
 

@@ -81,7 +81,7 @@ export const DefinizioniSlot = memo(function DefinizioniSlot() {
 type ProprietaRiflesso = { cx: number; cy: number; rx: number; ry: number; giro?: number }
 
 const Riflesso = ({ cx, cy, rx, ry, giro = -30 }: ProprietaRiflesso) => (
-  <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#fff" opacity={0.55} transform={`rotate(${giro} ${cx} ${cy})`} />
+  <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="#fff" fillOpacity={0.55} transform={`rotate(${giro} ${cx} ${cy})`} />
 )
 
 /** Il grappolo: dieci acini, dalla fila di dietro a quella davanti, quattro, tre, due e uno. */
@@ -145,7 +145,7 @@ const DISEGNI: Record<SimboloClassico, ReactElement> = {
         [36, 70],
         [56, 78],
       ].map(([x, y]) => (
-        <circle key={`${x}${y}`} cx={x} cy={y} r={1.6} fill="#c25a00" opacity={0.55} />
+        <circle key={`${x}${y}`} cx={x} cy={y} r={1.6} fill="#c25a00" fillOpacity={0.55} />
       ))}
       <path d="M50 24 C52 18 56 14 60 12" stroke="#5a3a12" strokeWidth={3} fill="none" strokeLinecap="round" />
       <path
@@ -165,7 +165,7 @@ const DISEGNI: Record<SimboloClassico, ReactElement> = {
         stroke="#260552"
         strokeWidth={2}
       />
-      <path d="M50 26 C46 44 46 66 50 86" stroke="#3b0b78" strokeWidth={2} fill="none" opacity={0.6} />
+      <path d="M50 26 C46 44 46 66 50 86" stroke="#3b0b78" strokeWidth={2} fill="none" strokeOpacity={0.6} />
       <path d="M50 24 C50 18 52 14 56 10" stroke="#5a3a12" strokeWidth={3} fill="none" strokeLinecap="round" />
       <path
         d="M53 16 C60 8 72 9 76 15 C68 21 59 21 53 16 Z"
@@ -188,7 +188,7 @@ const DISEGNI: Record<SimboloClassico, ReactElement> = {
       {ACINI.map(([x, y]) => (
         <g key={`${x}${y}`}>
           <circle cx={x} cy={y} r={9.5} fill="url(#slot-uva)" stroke="#24520e" strokeWidth={1.5} />
-          <circle cx={x - 3} cy={y - 3.5} r={2.2} fill="#fff" opacity={0.6} />
+          <circle cx={x - 3} cy={y - 3.5} r={2.2} fill="#fff" fillOpacity={0.6} />
         </g>
       ))}
     </g>
@@ -210,7 +210,7 @@ const DISEGNI: Record<SimboloClassico, ReactElement> = {
         stroke="#fff"
         strokeWidth={4}
         strokeLinecap="round"
-        opacity={0.6}
+        strokeOpacity={0.6}
         fill="none"
       />
     </g>
@@ -251,7 +251,7 @@ const DISEGNI: Record<SimboloClassico, ReactElement> = {
         strokeWidth={5}
         strokeLinejoin="round"
       />
-      <path d="M28 23 H76" stroke="#fff" strokeWidth={3} strokeLinecap="round" opacity={0.6} />
+      <path d="M28 23 H76" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeOpacity={0.6} />
     </g>
   ),
 }

@@ -66,8 +66,10 @@
   color: var(--label-secondary);
 }
 
-.avviso-tutti__chiudi:hover {
-  background: var(--fill-tertiary);
+@media (hover: hover) {
+  .avviso-tutti__chiudi:hover {
+    background: var(--fill-tertiary);
+  }
 }
 
 @keyframes avviso-tutti-entra {

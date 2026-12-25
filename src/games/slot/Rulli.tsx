@@ -17,9 +17,9 @@ import { Pezzi, Rivela, type VincitaRulli } from './vincite'
  * sia la sua fermata, e mai prima di quello alla sua sinistra.
  *
  * Il disegno e' fermo: a ogni fotogramma si scrive solo lo spostamento della
- * striscia di ogni rullo (tre giri dei suoi simboli), come la rotazione della
- * ruota di Crazy Time. Passare dallo stato di React ridisegnerebbe
- * trecentosessanta simboli sessanta volte al secondo.
+ * striscia di ogni rullo (un giro dei suoi simboli, piu' tre caselle), come la
+ * rotazione della ruota di Crazy Time. Passare dallo stato di React ridisegnerebbe
+ * piu' di cento simboli sessanta volte al secondo.
  */
 
 /** Simboli al secondo, a tutta velocita'. */
@@ -38,8 +38,11 @@ const SUSPENSE_MS = 1_100
 /** Sotto questa velocita' i simboli si leggono di nuovo: niente sfocato. */
 const NITIDO = 9
 
-const COPIE = 3
 const N = RULLI[0].length
+/** Le caselle oltre il giro: una in cima e due in fondo ripetono i simboli dell'altro capo, e il giro non ha giunture. */
+const PRIMA = 1
+const DOPO = 2
+const CELLE = PRIMA + N + DOPO
 
 type Fase = 'fermo' | 'gira' | 'frena' | 'incastra'
 
@@ -58,10 +61,9 @@ interface StatoRullo {
 
 const modulo = (x: number) => ((x % N) + N) % N
 
-/** Lo spostamento della striscia: la riga in cima mostra la fermata meno uno, nel giro di mezzo. */
+/** Lo spostamento della striscia: la riga in cima mostra la fermata meno uno, che e' la casella di quella fermata. */
 function spostamento(pos: number): string {
-  const d = N + modulo(pos)
-  return `translate3d(0, ${(-(d - 1) * 100) / (N * COPIE)}%, 0)`
+  return `translate3d(0, ${(-modulo(pos) * 100) / CELLE}%, 0)`
 }
 
 /** Se i primi due rulli promettono qualcosa: un punto di domanda in vista su tutti e due, o due sette sulla linea. */
@@ -161,8 +163,9 @@ export const Rulli = memo(function Rulli({
     if (suspense && terzo) terzo.classList.add('is-suspense')
   }, [meta])
 
-  // Il motore: un fotogramma alla volta, per tutti e tre.
+  // Il motore: un fotogramma alla volta, per tutti e tre, finché ce n'e' uno che si muove.
   useEffect(() => {
+    if (stati.current.every((s) => s.fase === 'fermo')) return
     let id = 0
     let prima = performance.now()
     const passo = (t: number) => {
@@ -211,18 +214,18 @@ export const Rulli = memo(function Rulli({
         el.style.transform = spostamento(s.pos)
         box?.classList.toggle('is-mosso', s.velocita > NITIDO)
       })
-      id = requestAnimationFrame(passo)
+      if (stati.current.some((s) => s.fase !== 'fermo')) id = requestAnimationFrame(passo)
     }
     id = requestAnimationFrame(passo)
     return () => cancelAnimationFrame(id)
-  }, [])
+  }, [inMoto, meta])
 
-  // I simboli che pagano si muovono, ognuno a modo suo: le loro caselle, nel giro di mezzo della striscia.
+  // I simboli che pagano si muovono, ognuno a modo suo: le loro caselle della striscia.
   const caselle = vincita?.caselle
   useEffect(() => {
     const accese: Element[] = []
     for (const [rullo, riga] of caselle ?? []) {
-      const casella = strisce.current[rullo]?.children[N + modulo(stati.current[rullo].fermata) - 1 + riga]
+      const casella = strisce.current[rullo]?.children[modulo(stati.current[rullo].fermata) + riga]
       if (!casella) continue
       casella.classList.add('is-vincente')
       accese.push(casella)
@@ -243,12 +246,14 @@ export const Rulli = memo(function Rulli({
     <div className="slot-rulli" data-vince={vincita?.tipo}>
       {RULLI.map((rullo, r) => (
         <div key={r} className="slot-rullo" ref={(el) => void (contenitori.current[r] = el)}>
-          <div
-            className="slot-rullo__striscia"
-            ref={(el) => void (strisce.current[r] = el)}
-            style={{ '--celle': rullo.length * COPIE } as CSSProperties}
-          >
-            <Striscia simboli={rullo} categorie={categorie} />
+          <div className="slot-rullo__finestra">
+            <div
+              className="slot-rullo__striscia"
+              ref={(el) => void (strisce.current[r] = el)}
+              style={{ '--celle': CELLE } as CSSProperties}
+            >
+              <Striscia simboli={rullo} categorie={categorie} />
+            </div>
           </div>
           <span className="slot-rullo__ombra" aria-hidden="true" />
         </div>
@@ -272,7 +277,7 @@ export const Rulli = memo(function Rulli({
   )
 })
 
-/** Tre giri dei simboli di un rullo, uno sotto l'altro: la striscia che scorre. */
+/** Il giro dei simboli di un rullo, con le caselle ripetute ai capi: la striscia che scorre. */
 const Striscia = memo(function Striscia({
   simboli,
   categorie,
@@ -282,13 +287,11 @@ const Striscia = memo(function Striscia({
 }) {
   return (
     <>
-      {Array.from({ length: COPIE }, (_, copia) =>
-        simboli.map((s, i) => (
-          <span key={`${copia}-${i}`} className="slot-rullo__casella">
-            <Simbolo codice={s} categorie={categorie} />
-          </span>
-        )),
-      )}
+      {Array.from({ length: CELLE }, (_, i) => (
+        <span key={i} className="slot-rullo__casella">
+          <Simbolo codice={simboli[modulo(i - PRIMA)]} categorie={categorie} />
+        </span>
+      ))}
     </>
   )
 })

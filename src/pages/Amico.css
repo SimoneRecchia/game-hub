@@ -144,7 +144,7 @@
     box-shadow var(--dur-base) var(--ease-out);
 }
 
-.amico-gioco:is(:active, [data-premuto]):not(:disabled) {
+.amico-gioco[data-premuto]:not(:disabled) {
   transform: scale(0.95);
 }
 
@@ -419,7 +419,7 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.amico-riga__corpo--tocca:is(:active, [data-premuto]) {
+.amico-riga__corpo--tocca[data-premuto] {
   background: var(--fill-quaternary);
 }
 

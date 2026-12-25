@@ -91,11 +91,13 @@ button.mare__cella {
   cursor: crosshair;
 }
 
-button.mare__cella:not(:disabled):hover {
-  background: var(--mare-sopra);
+@media (hover: hover) {
+  button.mare__cella:not(:disabled):hover {
+    background: var(--mare-sopra);
+  }
 }
 
-button.mare__cella:not(:disabled):is(:active, [data-premuto]) {
+button.mare__cella:not(:disabled)[data-premuto] {
   background: var(--mare-premuta);
 }
 
@@ -114,8 +116,10 @@ button.mare__cella:focus-visible {
   background: var(--mare-libera);
 }
 
-.mare--bersaglio button.mare__cella:not(:disabled):hover {
-  background: var(--mare-sopra);
+@media (hover: hover) {
+  .mare--bersaglio button.mare__cella:not(:disabled):hover {
+    background: var(--mare-sopra);
+  }
 }
 
 /* ───────────────────────────  Le navi  ─────────────────────────── */

@@ -155,8 +155,10 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.welcome__link:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .welcome__link:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .welcome__link:disabled {

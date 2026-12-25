@@ -195,8 +195,10 @@
   text-decoration: none;
 }
 
-.btn.result__classifica:hover {
-  background: color-mix(in srgb, var(--giallo) 88%, #fff);
+@media (hover: hover) {
+  .btn.result__classifica:hover {
+    background: color-mix(in srgb, var(--giallo) 88%, #fff);
+  }
 }
 
 /* Quando restano parole, il countdown a domani non e' l'informazione utile. */

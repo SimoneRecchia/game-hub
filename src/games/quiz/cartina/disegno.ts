@@ -60,10 +60,12 @@ export const TOKEN = {
   fiume: '--carta-fiume',
   fiumeSpento: '--carta-fiume-spento',
   pallino: '--carta-pallino',
-  marca: '--brand',
-  verde: '--green',
-  rosso: '--red',
-  nome: '--label-tertiary',
+  scelta: '--carta-scelta',
+  giusta: '--carta-giusta',
+  sbagliata: '--carta-sbagliata',
+  bordo: '--carta-bordo',
+  nome: '--carta-nome',
+  alone: '--carta-alone',
 } as const
 
 export type Colori = Record<keyof typeof TOKEN, string>
@@ -107,10 +109,16 @@ export function ritaglia(g: Penna, p: RiquadroMondo, f: Foglio): void {
   g.clip()
 }
 
-export function tracciaConfini(g: Penna, tracciati: readonly Path2D[], colori: Colori): void {
-  g.strokeStyle = colori.confine
-  g.lineWidth = 0.8
-  for (const t of tracciati) g.stroke(t)
+/** Il contorno di un adesivo: il filo d'inchiostro, e dentro il bordo bianco. Il colore ci va sopra. */
+export function bordoAdesivo(g: Penna, t: Path2D, spesso: number, colori: Colori): void {
+  g.lineJoin = 'round'
+  g.lineCap = 'round'
+  g.strokeStyle = colori.costa
+  g.lineWidth = spesso + 3.5
+  g.stroke(t)
+  g.strokeStyle = colori.bordo
+  g.lineWidth = spesso
+  g.stroke(t)
 }
 
 /** La carta: il mare con il reticolo, le terre, i laghi, i fiumi e i pallini. Non sa niente della partita. */
@@ -140,7 +148,7 @@ export function disegnaCarta(g: Penna, c: Carta, f: Foglio, colori: Colori): voi
   // Con le evidenze, i mari che si possono toccare hanno un velo e un contorno.
   if (c.strato === 'acque' && c.evidenzia) {
     const mari = insieme(c.acque.filter((a) => !c.toccabili || c.toccabili.has(a.id)), f)
-    g.fillStyle = g.strokeStyle = colori.marca
+    g.fillStyle = g.strokeStyle = colori.scelta
     g.globalAlpha = 0.06
     g.fill(mari)
     g.globalAlpha = 0.32
@@ -170,7 +178,7 @@ export function disegnaCarta(g: Penna, c: Carta, f: Foglio, colori: Colori): voi
   g.lineJoin = f.svelto ? 'bevel' : 'round'
   g.lineCap = f.svelto ? 'butt' : 'round'
   g.strokeStyle = colori.riva
-  g.lineWidth = 3
+  g.lineWidth = 5
   g.stroke(coste)
   // I capi tondi restano nel disegno nitido: un'isola piu' piccola di un pixel e' una linea lunga zero, un puntino.
   g.lineJoin = 'bevel'
@@ -178,7 +186,12 @@ export function disegnaCarta(g: Penna, c: Carta, f: Foglio, colori: Colori): voi
     g.fillStyle = t.colore
     g.fill(t.tracciato)
   }
-  tracciaConfini(g, [coste, confini], colori)
+  g.strokeStyle = colori.confine
+  g.lineWidth = 0.8
+  g.stroke(confini)
+  g.strokeStyle = colori.costa
+  g.lineWidth = 1.1
+  g.stroke(coste)
 
   if (c.laghi.length > 0) {
     const accesi = (l: FormaCartina) => c.strato === 'laghi' && c.evidenzia && (!c.toccabili || c.toccabili.has(l.id))
@@ -221,8 +234,8 @@ function disegnaPallini(g: Penna, c: Carta, f: Foglio, colori: Colori): void {
   g.globalAlpha = 0.35
   g.fill(tondi(c.pallini.filter((q) => q.fuori), laghi ? 2 : 1.5, f))
   g.globalAlpha = 1
-  g.fillStyle = colori.confine
+  g.fillStyle = colori.bordo
   g.fill(tondi(dentro, laghi ? 3 : evidenti ? 4.25 : 3.5, f))
-  g.fillStyle = laghi ? colori.fiume : evidenti ? colori.marca : colori.pallino
+  g.fillStyle = laghi ? colori.fiume : evidenti ? colori.scelta : colori.pallino
   g.fill(tondi(dentro, laghi ? 2 : evidenti ? 2.75 : 2.25, f))
 }

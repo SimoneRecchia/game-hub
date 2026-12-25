@@ -123,8 +123,10 @@ body:has(.adm-laterale) .pagina__corpo {
   color: var(--label-secondary);
 }
 
-.adm-laterale__voce:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-laterale__voce:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .adm-laterale__voce.is-attiva {
@@ -186,8 +188,10 @@ body:has(.adm-laterale) .pagina__corpo {
   font-weight: 600;
 }
 
-.adm-laterale__esci:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-laterale__esci:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 /* Il bottone "Aggiorna" gira mentre la richiesta e' in corso. */
@@ -445,7 +449,7 @@ body:has(.adm-laterale) .pagina__corpo {
     box-shadow var(--dur-fast) var(--ease-out);
 }
 
-.adm-cifra.is-tocca:is(:active, [data-premuto]) {
+.adm-cifra.is-tocca[data-premuto] {
   transform: scale(0.98);
 }
 
@@ -635,11 +639,13 @@ body:has(.adm-laterale) .pagina__corpo {
     transform var(--dur-fast) var(--ease-out);
 }
 
-.adm-bottoncino:hover {
-  background: color-mix(in srgb, var(--brand) 20%, transparent);
+@media (hover: hover) {
+  .adm-bottoncino:hover {
+    background: color-mix(in srgb, var(--brand) 20%, transparent);
+  }
 }
 
-.adm-bottoncino:is(:active, [data-premuto]) {
+.adm-bottoncino[data-premuto] {
   transform: scale(0.95);
 }
 
@@ -659,9 +665,11 @@ body:has(.adm-laterale) .pagina__corpo {
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.adm-tondo:hover {
-  background: color-mix(in srgb, var(--red) 12%, transparent);
-  color: var(--red);
+@media (hover: hover) {
+  .adm-tondo:hover {
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    color: var(--red);
+  }
 }
 
 /* Un controllo segmentato dentro una testata: non piu' largo di quel che serve. */
@@ -1243,7 +1251,7 @@ body:has(.adm-laterale) .pagina__corpo {
   left: 0;
 }
 
-.adm-tabella-g__riga:is(:active, [data-premuto]) {
+.adm-tabella-g__riga[data-premuto] {
   background: var(--fill-quaternary);
 }
 
@@ -1822,8 +1830,10 @@ body:has(.adm-laterale) .pagina__corpo {
   font-weight: 500;
 }
 
-.adm-migliori__nome:hover {
-  color: var(--brand);
+@media (hover: hover) {
+  .adm-migliori__nome:hover {
+    color: var(--brand);
+  }
 }
 
 .adm-migliori__punti {
@@ -1932,7 +1942,7 @@ body:has(.adm-laterale) .pagina__corpo {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
-.adm-cella:is(:active, [data-premuto]) {
+.adm-cella[data-premuto] {
   transform: scale(0.9);
 }
 
@@ -2229,8 +2239,10 @@ body:has(.adm-laterale) .pagina__corpo {
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.adm-tabelle__testa:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-tabelle__testa:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 @container adm-carta (min-width: 560px) {
@@ -2457,8 +2469,10 @@ body:has(.adm-laterale) .pagina__corpo {
   color: var(--label-secondary);
 }
 
-.adm-risultati tbody tr:hover td {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-risultati tbody tr:hover td {
+    background: var(--fill-quaternary);
+  }
 }
 
 .adm-risultati__n {
@@ -2503,8 +2517,10 @@ body:has(.adm-laterale) .pagina__corpo {
   white-space: nowrap;
 }
 
-.adm-recenti__voce:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-recenti__voce:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 /* ─────────────────────────────  Gli annunci  ───────────────────────────── */
@@ -2670,9 +2686,11 @@ body:has(.adm-laterale) .pagina__corpo {
   }
 }
 
-button.adm-registro__riga:hover,
-.adm-errori__riga:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  button.adm-registro__riga:hover,
+  .adm-errori__riga:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .adm-registro__chi {
@@ -2819,8 +2837,10 @@ button.adm-registro__riga:hover,
   color: var(--label);
 }
 
-.adm-persone__riga:hover {
-  background: var(--fill-quaternary);
+@media (hover: hover) {
+  .adm-persone__riga:hover {
+    background: var(--fill-quaternary);
+  }
 }
 
 .adm-persone__testo {

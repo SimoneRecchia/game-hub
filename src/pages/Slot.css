@@ -371,80 +371,81 @@ body:has(.slot) {
     0 calc(var(--u) * 1.4) 0 calc(var(--u) * 1) #120c2b;
 }
 
-.slot-insegna__disegno {
+/*
+ * Le lampadine: a turno in attesa, in corsa mentre girano, a raffica per una
+ * vincita. Spenta sotto e accesa sopra, e si anima solo l'opacita' di quella
+ * accesa: cambiare il colore e l'alone ridipingeva l'insegna di continuo, e la
+ * slot ferma occupava un telefono quanto una che gira.
+ */
+.slot-insegna__lampadina {
+  --accesa: #fff6d2;
+  --alone: rgba(255, 220, 120, 0.95);
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  z-index: 1;
+  width: calc(var(--u) * 2.7);
+  height: calc(var(--u) * 2.7);
+  border-radius: 50%;
+  background: #7a6230;
+  translate: -50% -50%;
 }
 
-/* Le lampadine: a turno in attesa, in corsa mentre girano, a raffica per una vincita. */
-.slot-insegna__lampadina {
-  fill: #fff6d2;
-  filter: drop-shadow(0 0 3px rgba(255, 220, 120, 0.95));
+.slot-insegna__lampadina::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accesa);
+  box-shadow: 0 0 5px 1px var(--alone);
   animation: slot-lampadina 1.4s steps(1) infinite;
   animation-delay: calc(var(--i) * -0.7s);
 }
 
-.slot-insegna.is-gira .slot-insegna__lampadina {
+.slot-insegna.is-gira .slot-insegna__lampadina::after {
   animation: slot-corsa 0.6s linear infinite;
   animation-delay: calc(var(--i) * -0.6s / 25);
 }
 
 .slot-insegna.is-vinto .slot-insegna__lampadina,
 .slot-insegna.is-jackpot .slot-insegna__lampadina {
-  animation: slot-raffica 0.16s steps(1) infinite;
+  background: var(--vinta);
+}
+
+.slot-insegna.is-vinto .slot-insegna__lampadina::after,
+.slot-insegna.is-jackpot .slot-insegna__lampadina::after {
+  animation: slot-lampadina 0.16s steps(1) infinite;
   animation-delay: calc(var(--i) * -0.08s);
 }
 
 /* Una ciliegia sola: le lampadine fanno tre giri di corsa, e basta. */
-.slot-insegna.is-poco .slot-insegna__lampadina {
+.slot-insegna.is-poco .slot-insegna__lampadina::after {
   animation: slot-corsa 0.32s linear 3;
   animation-delay: calc(var(--i) * -0.32s / 25);
 }
 
 /* Il palco: le lampadine corrono il doppio, nel colore della vincita, finché dura. */
 .slot-insegna.is-palco .slot-insegna__lampadina {
-  animation: slot-corsa-vinta 0.24s linear infinite;
-  animation-delay: calc(var(--i) * -0.24s / 25);
+  --accesa: var(--vinta);
+  --alone: var(--vinta);
 }
 
-@keyframes slot-corsa-vinta {
-  0%,
-  60% {
-    fill: #7a6230;
-    filter: none;
-  }
-  70% {
-    fill: var(--vinta);
-    filter: drop-shadow(0 0 6px var(--vinta));
-  }
+.slot-insegna.is-palco .slot-insegna__lampadina::after {
+  animation: slot-corsa 0.24s linear infinite;
+  animation-delay: calc(var(--i) * -0.24s / 25);
 }
 
 @keyframes slot-lampadina {
   50% {
-    fill: #7a6230;
-    filter: none;
+    opacity: 0;
   }
 }
 
 @keyframes slot-corsa {
   0%,
   70% {
-    fill: #7a6230;
-    filter: none;
+    opacity: 0;
   }
   80% {
-    fill: #fffbe8;
-    filter: drop-shadow(0 0 5px #ffd23f);
-  }
-}
-
-@keyframes slot-raffica {
-  50% {
-    fill: var(--vinta);
-    filter: drop-shadow(0 0 5px var(--vinta));
+    opacity: 1;
   }
 }
 
@@ -495,10 +496,11 @@ body:has(.slot) {
 @keyframes slot-luccichio {
   0%,
   62% {
-    left: -40%;
+    transform: translateX(0) skewX(-20deg);
   }
+  /* Da un lato all'altro dell'insegna, in larghezze sue. */
   100% {
-    left: 130%;
+    transform: translateX(773%) skewX(-20deg);
   }
 }
 
@@ -528,13 +530,21 @@ body:has(.slot) {
   position: absolute;
   top: 4%;
   bottom: 4%;
+  overflow: hidden;
   width: calc(var(--u) * 1.3);
   border-radius: 99px;
-  background: linear-gradient(180deg, #ff4fa3, #7a5cff, #4fd2ff, #7dff9a, #ffd23f, #ff4fa3);
-  background-size: 100% 300%;
   box-shadow: 0 0 calc(var(--u) * 2) rgba(255, 79, 163, 0.65);
   opacity: 0.85;
-  animation: slot-led 6s linear infinite;
+}
+
+/* I colori sono una striscia che si ripete e scorre di un giro intero: si sposta, e non si ridipinge. */
+.slot-fronte__led::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 400%;
+  background: linear-gradient(180deg, #ff4fa3, #7a5cff, #4fd2ff, #7dff9a, #ffd23f, #ff4fa3) 0 0 / 100% 75%;
+  animation: slot-led 3s linear infinite;
 }
 
 .slot-fronte__led.is-sinistra {
@@ -545,30 +555,38 @@ body:has(.slot) {
   right: calc(var(--u) * 2.3);
 }
 
-.slot-sala.is-gira .slot-fronte__led {
-  animation-duration: 0.9s;
+.slot-sala.is-gira .slot-fronte__led::before {
+  animation-duration: 0.45s;
 }
 
 .slot-sala:is(.is-vinto, .is-palco, .is-jackpot) .slot-fronte__led {
-  background: linear-gradient(180deg, #fff6c2, var(--vinta), #fff6c2, var(--vinta), #fff6c2);
-  background-size: 100% 200%;
   box-shadow: 0 0 calc(var(--u) * 3.3) var(--vinta);
-  animation-duration: 0.5s;
+}
+
+.slot-sala:is(.is-vinto, .is-palco, .is-jackpot) .slot-fronte__led::before {
+  background: linear-gradient(180deg, #fff6c2, var(--vinta), #fff6c2) 0 0 / 100% 25%;
+  animation-duration: 0.9s;
 }
 
 .slot-sala.is-palco .slot-fronte__led {
   box-shadow: 0 0 calc(var(--u) * 4.5) var(--vinta);
-  animation-duration: 0.28s;
+}
+
+.slot-sala.is-palco .slot-fronte__led::before {
+  animation-duration: 0.5s;
 }
 
 .slot-sala.is-poco .slot-fronte__led {
   box-shadow: 0 0 calc(var(--u) * 2.6) var(--vinta);
-  animation-duration: 1.2s;
+}
+
+.slot-sala.is-poco .slot-fronte__led::before {
+  animation-duration: 0.6s;
 }
 
 @keyframes slot-led {
-  to {
-    background-position: 0 300%;
+  from {
+    transform: translateY(-75%);
   }
 }
 
@@ -642,7 +660,7 @@ body:has(.slot) {
   box-shadow: inset 0 0 0 calc(var(--u) * 0.7) #120c2b;
 }
 
-/* La striscia: tre giri dei simboli del rullo, le caselle che dice `--celle` (Rulli.tsx), e il rullo ne mostra tre. */
+/* La striscia: un giro dei simboli del rullo e tre caselle ripetute ai capi, quante ne dice `--celle` (Rulli.tsx), e il rullo ne mostra tre. */
 .slot-rullo__striscia {
   display: flex;
   flex-direction: column;
@@ -658,8 +676,19 @@ body:has(.slot) {
   min-height: 0;
 }
 
-/* A tutta velocita' i simboli non si leggono: lo sfocato dice che girano. */
-.slot-rullo.is-mosso .slot-rullo__striscia {
+/*
+ * A tutta velocita' i simboli non si leggono: lo sfocato dice che girano. Sta
+ * sulla finestra e non sulla striscia, che e' alta piu' di quaranta caselle; e i
+ * simboli non hanno un'ombra con `filter`: erano centinaia, e il browser li
+ * rimetteva in fila uno per uno a ogni fotogramma.
+ */
+.slot-rullo__finestra {
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.slot-rullo.is-mosso .slot-rullo__finestra {
   filter: blur(1.6px) saturate(1.2);
 }
 
@@ -692,7 +721,6 @@ body:has(.slot) {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 calc(var(--u) * 0.5) calc(var(--u) * 0.5) rgba(0, 0, 0, 0.25));
 }
 
 /*
@@ -1601,7 +1629,7 @@ body:has(.slot) {
 }
 
 /* Le fiches si sommano: ogni tocco ne posa una, e il gettone scende sulla sua ombra come un tasto. */
-.slot-gettone:is(:active, [data-premuto]):not(:disabled) {
+.slot-gettone[data-premuto]:not(:disabled) {
   transform: translateY(calc(var(--u) * 1));
 }
 
@@ -1637,7 +1665,7 @@ body:has(.slot) {
   inset: calc(var(--u) * -1.6) calc(var(--u) * -1.2);
 }
 
-.slot-azzera:is(:active, [data-premuto]):not(:disabled) {
+.slot-azzera[data-premuto]:not(:disabled) {
   transform: translateY(calc(var(--u) * 1));
   box-shadow:
     0 calc(var(--u) * 0.3) 0 #120c2b,
@@ -1719,7 +1747,7 @@ body:has(.slot) {
   filter: drop-shadow(calc(var(--u) * 0.8) calc(var(--u) * 1.6) calc(var(--u) * 1.4) rgba(0, 0, 0, 0.5));
 }
 
-.slot-leva:is(:active, [data-premuto]) {
+.slot-leva[data-premuto] {
   cursor: grabbing;
 }
 
@@ -1827,7 +1855,7 @@ body:has(.slot) {
   animation: slot-respira 2.4s ease-in-out infinite;
 }
 
-.slot-gira.is-pronta:is(:active, [data-premuto]) {
+.slot-gira.is-pronta[data-premuto] {
   transform: translateY(3px);
   box-shadow: 0 2px 0 #120c2b;
   animation: none;
@@ -1949,10 +1977,10 @@ body:has(.slot) {
   .slot-sala__luci,
   .slot-macchina::before,
   .slot-macchina.is-scossa,
-  .slot-insegna__lampadina,
+  .slot-insegna__lampadina::after,
   .slot-insegna__luccichio::after,
   .slot-insegna__scritta,
-  .slot-fronte__led,
+  .slot-fronte__led::before,
   .slot-rullo.is-suspense,
   .slot-rullo__casella.is-vincente .slot-simbolo svg,
   .slot-vetro__linea,

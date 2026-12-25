@@ -140,9 +140,11 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.invita__ritira:hover:not(:disabled) {
-  background: var(--fill-tertiary);
-  color: var(--red);
+@media (hover: hover) {
+  .invita__ritira:hover:not(:disabled) {
+    background: var(--fill-tertiary);
+    color: var(--red);
+  }
 }
 
 .invita__vuoto {
