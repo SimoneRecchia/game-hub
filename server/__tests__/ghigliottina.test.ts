@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   ERRORE_GHIGLIOTTINA,
-  MARGINE_GHIGLIOTTINA_MS,
   MONTEPREMI_GHIGLIOTTINA,
   PUNTI_GHIGLIOTTINA_PERSA,
   PREAMBOLO_PRIMA_COPPIA_MS,
@@ -148,7 +147,8 @@ describe('la Ghigliottina del giorno, dalle API', () => {
     const io = await giocatore('anna')
     let s = (await chiama<GhigliottinaStato>('POST', '/ghigliottina/inizia', io, {})).dati
     // Passati il tempo della prima coppia e quello della seconda: tutte e due contano sbagliate.
-    const fa = Date.now() - 2 * TEMPO_SCELTA_MS - preamboloCoppia(false) - MARGINE_GHIGLIOTTINA_MS - 1_000
+    // La terza e' cominciata da un secondo: partita proprio adesso, il test passerebbe solo se scatta un millesimo.
+    const fa = Date.now() - 2 * TEMPO_SCELTA_MS - 2 * preamboloCoppia(false) - 1_000
     db.sqlite
       .prepare('UPDATE ghigliottina_partite SET coppia_at = ? WHERE player_id = ?')
       .run(new Date(fa).toISOString(), io.id)
