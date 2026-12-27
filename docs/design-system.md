@@ -307,8 +307,8 @@ tavoletta con gli alloggi incavati (`--slot`), lo Scarabeo il legno (`--legno-*`
 `--premio-*`: caldo moltiplica la parola, freddo la lettera), il cruciverba la matita con la selezione
 indaco, Nomi, cose e città il quaderno a righe (`--nomi-*`), il tris il foglio a quadretti, i tavolieri
 i colori dei giochi veri (`--f4-*`, `--scacchi-*`, `--dama-*`, `--go-*`), la battaglia il mare con i
-tre segni distinti (`--mare-*`, `--colpito`, `--relitto`), la cartina del quiz una pagina dell'album
-(`--carta-*`), le sale televisive i loro palchi (`--ghi-*`, `--cat-*`, `--par-*`, `--seq-*`), Lupus la
+tre segni distinti (`--mare-*`, `--colpito`, `--relitto`), la cartina del quiz due colori, uno per
+quel che si tocca e uno per il resto (`--carta-*`), le sale televisive i loro palchi (`--ghi-*`, `--cat-*`, `--par-*`, `--seq-*`), Lupus la
 notte (`--lupus-*`).
 
 Le tre schede hanno il loro colore per l'icona accesa e la bolla: `--giornaliere` (indaco),

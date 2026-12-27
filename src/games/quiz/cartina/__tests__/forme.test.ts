@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { forme, lineeDi, type Topologia } from '@shared/topojson'
+import { forme, lineeDi, senzaTaglio, type Topologia } from '@shared/topojson'
 import { aggiungi, formaDi, livelloPer, pesiDi, puntiAl, type Foglio } from '../forme'
-import { formaSotto, formaVicina, proietta, proiezione } from '../geometria'
+import { formaSotto, formaVicina, piuVicino, proietta, proiezione } from '../geometria'
 import { disponi } from '../nomi'
 
-const p = proiezione(180)
+const p = proiezione()
 
 function rettangolo(o: number, s: number, e: number, n: number): Array<[number, number]> {
   return [
@@ -105,6 +105,44 @@ describe('il disegno di un pezzo di mondo', () => {
   })
 })
 
+describe('il mondo che gira', () => {
+  it('un posto si disegna a ogni giro che cade sul foglio, sempre uguale', () => {
+    const f = forma('a', [rettangolo(0, 0, 10, 10)])
+    // Un foglio largo 400 a un pixel per grado, tre giri piu' a est: ci sta l'inizio di un giro e quello dopo.
+    const t = finto()
+    aggiungi(t, f, foglio(1, 5 - 3 * 360, 200))
+    expect(t.pezzi.map((q) => Math.round(q[0][0]))).toEqual([5, 365])
+    expect(t.pezzi[1].map(([x, y]) => [Math.round(x - 360), y])).toEqual(t.pezzi[0].map(([x, y]) => [Math.round(x), y]))
+  })
+
+  it('un tocco lo trova a ogni giro, anche per un’isola a cavallo del 180', () => {
+    const figi = [forma('figi', [[[178, 0], [-178, 0], [-178, 4], [178, 4], [178, 0]]])]
+    const y = p.punto(0, 2)[1]
+    for (const x of [179, -179, 181, 179 + 720, -179 - 360]) expect(formaSotto(x, y, figi)).toBe('figi')
+    for (const x of [175, -175, 0]) expect(formaSotto(x, y, figi)).toBe(null)
+    const pallino = [proietta('c:FJ', [[[178.4, 2]]], p, false)]
+    for (const x of [179, 179 - 720, -181 + 1080]) expect(piuVicino(x, y, 2, pallino)).toBe('c:FJ')
+    expect(piuVicino(0, y, 2, pallino)).toBe(null)
+  })
+
+  it('un anello che gira attorno al polo lo comprende', () => {
+    const artico: Array<[number, number]> = [-180, -90, 0, 90, 180].map((lon) => [lon, 66])
+    const f = [forma('artico', [[...artico, [180, 90], [-180, 90], [-180, 66]]])]
+    for (const lon of [-170, 10, 200]) {
+      expect(formaSotto(lon, p.punto(0, 80)[1], f)).toBe('artico')
+      expect(formaSotto(lon, p.punto(0, 60)[1], f)).toBe(null)
+    }
+  })
+
+  it('la riga del 180, dove la fonte taglia le terre, non e’ una costa', () => {
+    expect(senzaTaglio([[170, 0], [180, 1], [180, 5], [170, 6]])).toEqual([
+      [[170, 0], [180, 1]],
+      [[180, 5], [170, 6]],
+    ])
+    expect(senzaTaglio([[1, 2], [3, 4]])).toEqual([[[1, 2], [3, 4]]])
+  })
+})
+
 describe('i tocchi su paesi e mari', () => {
   const fuori = forma('fuori', [rettangolo(0, 0, 20, 20), rettangolo(8, 8, 12, 12)])
   const dentroIlBuco = forma('dentro', [rettangolo(9, 9, 11, 11)])
@@ -151,8 +189,26 @@ describe('le linee della carta', () => {
 })
 
 describe('i nomi', () => {
+  it('un paese piccolo il nome lo ha sopra, uno grande dentro', () => {
+    const sale = (sopra: number | null) =>
+      disponi([{ id: 'a', xy: [10, 10], testo: 'Malta', classe: '', sopra }], [], 4).forti[0]![1]
+    expect(sale(null)).toBeCloseTo(0)
+    expect(sale(20)).toBeCloseTo(0)
+    expect(sale(5)).toBeLessThan(-5 * 4)
+    expect(sale(0.1)).toBeLessThan(-20)
+  })
+
+  it('il nome di un paese di contorno non copre la risposta, e dove non ci sta non c’e’', () => {
+    const fiume = { id: 'f', xy: [10, 10] as [number, number], testo: 'Danubio', classe: '', sopra: 0 }
+    const paese = (id: string, largo: number) => ({ ...fiume, id, testo: 'Austria', sopra: null, largo })
+    const { forti } = disponi([fiume, paese('grande', 30), paese('piccolo', 3)], [], 4)
+    // Il pallino sta a zero: la pillola di sotto comincia dopo di lui.
+    expect(Math.abs(forti[1]![1])).toBeGreaterThan(15)
+    expect(forti[2]).toBe(null)
+  })
+
   it('le pillole non si coprono, e i paesi di contorno cedono il posto', () => {
-    const forte = (id: string) => ({ id, xy: [10, 10] as [number, number], testo: 'Lussemburgo', classe: '', sopra: false })
+    const forte = (id: string) => ({ id, xy: [10, 10] as [number, number], testo: 'Lussemburgo', classe: '', sopra: null })
     const paese = (id: string, x: number, largo = 30) => ({ id, xy: [x, 10] as [number, number], testo: 'Francia', largo })
     const d = disponi([forte('a'), forte('b')], [paese('sotto', 10), paese('b', 60), paese('lontano', 90), paese('piccolo', 140, 2)], 4)
     expect(d.forti[0]).toEqual([0, 0])

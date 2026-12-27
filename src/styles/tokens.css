@@ -587,65 +587,54 @@
   --rallenty-velo: light-dark(rgba(60, 150, 220, 0.22), rgba(90, 190, 255, 0.2));
 
   /* ---- La cartina muta del quiz ----
-     Una pagina dell'album: terre a colori pieni ritagliate con il filo
-     d'inchiostro, sul mare celeste. Le tinte sono cinque, quelle degli adesivi,
-     e due paesi vicini non le hanno mai uguali (`coloriVicini`). In scuro
-     restano a colori, un gradino piu' basse, sul blu notte della pagina:
-     erano grigi spenti, e la mappa sembrava di un'altra app. La scelta e'
-     indaco come ogni selezione, ma con un indaco suo: quello dell'app in scuro
-     e' un lilla chiaro, e fra le tinte pastello non si vedrebbe. Per la stessa
-     ragione fra le tinte non c'e' il lilla. */
-  --carta-mare: #c3e6fa;
-  --carta-mare: light-dark(#c3e6fa, #2f4488);
-  --carta-terra: #ffe7a8;
-  --carta-terra: light-dark(#ffe7a8, #d9b768);
-  --carta-tinta-0: #ffe08c;
-  --carta-tinta-0: light-dark(#ffe08c, #e2be66);
-  --carta-tinta-1: #b8ecc8;
-  --carta-tinta-1: light-dark(#b8ecc8, #7cc79e);
-  --carta-tinta-2: #ffcba6;
-  --carta-tinta-2: light-dark(#ffcba6, #e2a07c);
-  --carta-tinta-3: #ffc2d1;
-  --carta-tinta-3: light-dark(#ffc2d1, #d990a8);
-  --carta-tinta-4: #dcec9e;
-  --carta-tinta-4: light-dark(#dcec9e, #b3c670);
-  /* I confini sono un filo d'inchiostro leggero, le coste il filo pieno. */
-  --carta-confine: rgba(42, 31, 92, 0.5);
-  --carta-confine: light-dark(rgba(42, 31, 92, 0.5), rgba(18, 12, 43, 0.6));
-  --carta-costa: #2a1f5c;
-  --carta-costa: light-dark(#2a1f5c, #120c2b);
-  /* La riva, acqua bassa e chiara attorno alle terre, e il reticolo dei meridiani. */
-  --carta-riva: rgba(255, 255, 255, 0.75);
-  --carta-riva: light-dark(rgba(255, 255, 255, 0.75), rgba(134, 170, 255, 0.32));
-  --carta-reticolo: rgba(42, 31, 92, 0.1);
-  --carta-reticolo: light-dark(rgba(42, 31, 92, 0.1), rgba(180, 200, 255, 0.12));
-  /* Le terre fuori dalla zona della partita: ci sono, ma spente. */
-  --carta-terra-fuori: #e6e0f1;
-  --carta-terra-fuori: light-dark(#e6e0f1, #4f4a86);
-  /* Oltre il bordo del mondo, quando lo si guarda tutto da lontano: mare aperto, un po' piu' fondo. */
-  --carta-fuori: #acd8f3;
-  --carta-fuori: light-dark(#acd8f3, #27376f);
-  /* Fiumi e laghi: l'azzurro del mare, piu' deciso per farsi vedere sulla terra. */
+     Due colori, e dicono che cosa si tocca: le terre chiare, tutte uguali, su
+     un mare quieto del colore della pagina. A colorarsi e' solo quel che si
+     sceglie. Per un periodo era una carta politica a cinque tinte su un mare
+     acceso, e fra tanti colori non si capiva che cosa guardare. */
+  --carta-mare: #cfe3f1;
+  --carta-mare: light-dark(#cfe3f1, #2d2a57);
+  --carta-terra: #fffaf0;
+  --carta-terra: light-dark(#fffaf0, #c9c2e8);
+  /* Quando si cerca un mare e' il contrario: i mari si accendono, le terre fanno da fondo. Lo
+     stesso fondo hanno i paesi fuori dalla zona della partita, che non si toccano. */
+  --carta-mare-vivo: #a6d5f2;
+  --carta-mare-vivo: light-dark(#a6d5f2, #5b7bb8);
+  --carta-mare-confine: rgba(255, 255, 255, 0.85);
+  --carta-mare-confine: light-dark(rgba(255, 255, 255, 0.85), rgba(18, 12, 43, 0.55));
+  --carta-terra-quieta: #e4e3ee;
+  --carta-terra-quieta: light-dark(#e4e3ee, #46417a);
+  /* Le coste sono il filo d'inchiostro, i confini lo stesso filo piu' leggero, la riva l'acqua bassa attorno. */
+  --carta-confine: rgba(42, 31, 92, 0.32);
+  --carta-confine: light-dark(rgba(42, 31, 92, 0.32), rgba(18, 12, 43, 0.42));
+  --carta-costa: rgba(42, 31, 92, 0.75);
+  --carta-costa: light-dark(rgba(42, 31, 92, 0.75), rgba(18, 12, 43, 0.9));
+  --carta-riva: rgba(255, 255, 255, 0.55);
+  --carta-riva: light-dark(rgba(255, 255, 255, 0.55), rgba(160, 150, 230, 0.16));
+  /* I fiumi e i laghi da toccare; quelli che non si toccano sono appena segnati. */
   --carta-fiume: #2f8be0;
-  --carta-fiume: light-dark(#2f8be0, #2c5fc4);
-  --carta-fiume-spento: rgba(47, 139, 224, 0.5);
-  --carta-fiume-spento: light-dark(rgba(47, 139, 224, 0.5), rgba(44, 95, 196, 0.55));
-  --carta-lago: #a3d7f5;
-  --carta-lago: light-dark(#a3d7f5, #3a56a6);
+  --carta-fiume: light-dark(#2f8be0, #2f6fe0);
+  --carta-fiume-spento: rgba(47, 139, 224, 0.4);
+  --carta-fiume-spento: light-dark(rgba(47, 139, 224, 0.4), rgba(47, 111, 224, 0.4));
   /* I pallini di capitali e città, e i nomi scritti sulla carta con il loro alone. */
   --carta-pallino: #2a1f5c;
-  --carta-pallino: light-dark(#2a1f5c, #120c2b);
+  --carta-pallino: light-dark(#2a1f5c, #1d1442);
   --carta-nome: #2a1f5c;
   --carta-nome: light-dark(#2a1f5c, #fffbf2);
-  --carta-alone: rgba(255, 251, 242, 0.8);
-  --carta-alone: light-dark(rgba(255, 251, 242, 0.8), rgba(18, 12, 43, 0.72));
-  /* Quel che e' scelto, giusto e sbagliato: un adesivo, con il bordo bianco e il filo d'inchiostro. */
+  --carta-alone: rgba(255, 251, 242, 0.85);
+  --carta-alone: light-dark(rgba(255, 251, 242, 0.85), rgba(29, 20, 66, 0.85));
+  /* Quel che e' scelto, giusto e sbagliato: un adesivo, con il bordo bianco e il filo d'inchiostro.
+     Il contorno e' il paese di cui parla la domanda. L'indaco e' suo: quello dell'app in scuro e' un
+     lilla chiaro, come le terre. */
   --carta-scelta: #4f46e5;
   --carta-scelta: light-dark(#4f46e5, #4f46e5);
   --carta-giusta: #17a85b;
   --carta-giusta: light-dark(#17a85b, #1fbf6b);
   --carta-sbagliata: #e5383b;
   --carta-sbagliata: light-dark(#e5383b, #f04a4d);
+  --carta-contorno: #cdc8fb;
+  --carta-contorno: light-dark(#cdc8fb, #9d93f0);
+  --carta-filo: #2a1f5c;
+  --carta-filo: light-dark(#2a1f5c, #120c2b);
   --carta-bordo: #ffffff;
   --carta-bordo: light-dark(#ffffff, #fffbf2);
 

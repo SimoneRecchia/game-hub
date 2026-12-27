@@ -1,5 +1,5 @@
 /**
- * La carta nitida, chiesta al Web Worker. Ce n'e' uno solo per tutte le cartine:
+ * La carta chiesta al Web Worker, nitida o svelta. Ce n'e' uno solo per tutte le cartine:
  * quella di una domanda a scelta nasce a ogni risposta, e le forme del mondo gli
  * si mandano una volta. Dove un worker non sa disegnare (Safari prima di iOS 17)
  * la risposta e' `null`, e la fa la pagina.
@@ -58,6 +58,9 @@ export function apriNitida(): () => void {
     if (aperte === 0) riposo = setTimeout(spegni, RIPOSO_MS)
   }
 }
+
+/** Un worker disegna al posto della pagina: allora a meta' di un gesto lo si aspetta, invece di fermarsi. */
+export const disegnaDaParte = (): boolean => !nonVa
 
 export function disegnaNitida(carta: Carta, foglio: Foglio, colori: Colori): Promise<ImageBitmap | null> {
   if (nonVa) return Promise.resolve(null)

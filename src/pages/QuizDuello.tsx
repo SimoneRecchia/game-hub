@@ -19,11 +19,13 @@ import type { DomandaQuiz } from '@shared/quiz-domande'
 import { RALLENTY, secondiMostrati } from '@shared/quiz-sfida'
 import type { GiroQuizVisto, VistaDuello } from '@shared/types'
 import {
+  COSA_TOCCARE,
   CartaDomanda,
   CartinaDellaPartita,
   Miccia,
   Opzioni,
   Via,
+  useSceltaSullaCartina,
   type ContestoCartina,
 } from '@/games/quiz/PartitaQuiz'
 import { caricaCitta } from '@/games/quiz/citta'
@@ -344,8 +346,7 @@ function Gioco({
   const domanda: DomandaQuiz | null = aperta?.domanda ?? giro?.domanda ?? null
   const indice = aperta?.indice ?? giro?.indice ?? 0
   const fatta = useMemo(() => (giro ? fattaDi(giro) : null), [giro])
-  const [sceltaCartina, setSceltaCartina] = useState<string | null>(null)
-  useEffect(() => setSceltaCartina(null), [indice])
+  const [sceltaCartina, setSceltaCartina] = useSceltaSullaCartina(indice)
 
   const fuori = aperta?.mia ?? null
   const puoRispondere = !!aperta && !fuori && !d.inviando
@@ -420,10 +421,10 @@ function Gioco({
                 loading={d.inviando}
                 onClick={() => sceltaCartina && rispondi(sceltaCartina)}
               >
-                {sceltaCartina ? 'È qui' : 'Tocca la cartina'}
+                {sceltaCartina ? 'È qui' : COSA_TOCCARE[domanda.cartina!.strato]}
               </Button>
             ) : (
-              <p className={`quiz-conferma__esito${giro?.punto === 'io' ? ' is-giusta' : ''}`}>
+              <p className={`quiz-conferma__esito${giro?.punto === 'io' ? ' is-giusta' : ' is-sbagliata'}`}>
                 {giro
                   ? `${notiziaDelGiro(giro, v.avversario.displayName)} · giusta: ${giro.risposta}`
                   : `Sbagliato: ora tocca a ${v.avversario.displayName}`}
@@ -564,7 +565,7 @@ function Tabellone({ d, v, indice, giro }: { d: Duello; v: VistaDuello; indice: 
           return <li key={i} className={`quiz-progresso__casella${classe}`} />
         })}
       </ol>
-      {aperta && (
+      {aperta ? (
         <Miccia
           key={`${aperta.indice}-${lentoIo ? 'lenta' : 'va'}-${aperta.mia ? 'fuori' : ''}`}
           scadenza={performance.now() + restaIo}
@@ -572,6 +573,9 @@ function Tabellone({ d, v, indice, giro }: { d: Duello; v: VistaDuello; indice: 
           limiteMs={aperta.limiteMs}
           fattore={lentoIo ? RALLENTY : 1}
         />
+      ) : (
+        // A domanda chiusa resta la pista vuota: senza, la cartina cambierebbe altezza.
+        <Miccia scadenza={null} ferma limiteMs={1} />
       )}
       <p className={`duello-notizia${lentoIo ? ' is-lenta' : ''}`} aria-live="polite">
         {notizia}

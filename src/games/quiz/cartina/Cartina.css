@@ -11,7 +11,7 @@
   width: 100%;
   overflow: hidden;
   border-radius: 20px;
-  background: var(--carta-fuori);
+  background: var(--carta-mare);
   box-shadow: 0 5px 0 var(--ink);
   /* I gesti sono della cartina: niente zoom della pagina, niente scorrimento. */
   touch-action: none;
@@ -66,9 +66,12 @@
   position: absolute;
   top: 0;
   left: 0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
+  /* Il contenitore e' largo zero, e le immagini hanno `max-width: 100%`: senza, la bandiera non contava
+     nella larghezza e il nome usciva dalla pillola. */
+  width: max-content;
   padding: 2px 8px;
   border: 2px solid var(--ink);
   border-radius: var(--r-pill);
@@ -83,6 +86,8 @@
 }
 
 .cartina__nome img {
+  flex: none;
+  max-width: none;
   width: 16px;
   height: 11px;
   border-radius: 2px;

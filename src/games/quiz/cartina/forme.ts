@@ -27,9 +27,10 @@ export interface Anello {
 
 export interface FormaCartina extends LineeProiettate {
   anelli: Anello[]
-  /** Il colore della carta politica, per i paesi. */
-  tinta?: number
 }
+
+/** Un giro del mondo, in unita' della cartina: ogni quanto si ripete, andando di lato. */
+export const GIRO = 360
 
 /** L'errore ammesso, in pixel, quando si toglie un punto. */
 const ERRORE = 0.3
@@ -90,8 +91,8 @@ function anelloDi(punti: Float64Array): Anello {
   return { punti, pesi: pesiDi(punti), x0, y0, x1, y1, livelli: [] }
 }
 
-export function formaDi(l: LineeProiettate, tinta?: number): FormaCartina {
-  return { ...l, tinta, anelli: l.linee.map(anelloDi) }
+export function formaDi(l: LineeProiettate): FormaCartina {
+  return { ...l, anelli: l.linee.map(anelloDi) }
 }
 
 /** Il livello di una scala: ogni livello vale fino al doppio dei pixel per grado di quello prima. */
@@ -132,8 +133,17 @@ export interface Foglio {
   svelto: boolean
 }
 
+type Tracciato = Pick<Path2D, 'moveTo' | 'lineTo'>
+
 /** Quanto oltre il bordo del foglio si disegna ancora: il tratto piu' largo di un fiume, e un po'. */
 const OLTRE = 8
+
+/** I giri in cui un tratto di mondo cade sul foglio, piu' un margine in pixel: di quanto spostarlo, ogni volta. */
+export function giriSul(f: Pick<Foglio, 'k' | 'x' | 'w'>, x0: number, x1: number, oltre = OLTRE): number[] {
+  const primo = Math.ceil(((-oltre - f.x) / f.k - x1) / GIRO)
+  const ultimo = Math.floor(((f.w + oltre - f.x) / f.k - x0) / GIRO)
+  return Array.from({ length: Math.max(0, ultimo - primo + 1) }, (_, i) => (primo + i) * GIRO)
+}
 
 /** Da che parte del foglio sta un punto: zero se ci cade dentro. */
 function lato(x: number, y: number, f: Foglio): number {
@@ -148,42 +158,43 @@ function lato(x: number, y: number, f: Foglio): number {
  * oltre lo stesso bordo: la linea che li unisce passa comunque di fuori, e quel
  * che si vede non cambia.
  */
-export function aggiungi(tracciato: Pick<Path2D, 'moveTo' | 'lineTo' | 'closePath'>, forma: FormaCartina, f: Foglio): boolean {
+export function aggiungi(tracciato: Tracciato, forma: FormaCartina, f: Foglio): boolean {
   const livello = Math.max(0, livelloPer(f.k) - (f.svelto ? 1 : 0))
   let qualcosa = false
   for (const anello of forma.anelli) {
-    if (
-      anello.x1 * f.k + f.x < -OLTRE ||
-      anello.x0 * f.k + f.x > f.w + OLTRE ||
-      anello.y1 * f.k + f.y < -OLTRE ||
-      anello.y0 * f.k + f.y > f.h + OLTRE
-    ) {
-      continue
-    }
+    if (anello.y1 * f.k + f.y < -OLTRE || anello.y0 * f.k + f.y > f.h + OLTRE) continue
+    const giri = giriSul(f, anello.x0, anello.x1)
+    if (giri.length === 0) continue
     const a = puntiAl(anello, livello)
     if (a.length < 4) continue
     qualcosa = true
-    let x = a[0] * f.k + f.x
-    let y = a[1] * f.k + f.y
-    tracciato.moveTo(x, y)
-    let ultimo = lato(x, y, f)
-    x = a[2] * f.k + f.x
-    y = a[3] * f.k + f.y
-    let qui = lato(x, y, f)
-    for (let i = 4; i < a.length; i += 2) {
-      const nx = a[i] * f.k + f.x
-      const ny = a[i + 1] * f.k + f.y
-      const dopo = lato(nx, ny, f)
-      if ((ultimo & qui & dopo) === 0) {
-        tracciato.lineTo(x, y)
-        ultimo = qui
-      }
-      x = nx
-      y = ny
-      qui = dopo
-    }
-    tracciato.lineTo(x, y)
-    if (forma.chiusa) tracciato.closePath()
+    for (const giro of giri) traccia(tracciato, a, forma.chiusa, giro === 0 ? f : { ...f, x: f.x + giro * f.k })
   }
   return qualcosa
+}
+
+function traccia(tracciato: Tracciato, a: Float64Array, chiusa: boolean, f: Foglio): void {
+  let x = a[0] * f.k + f.x
+  let y = a[1] * f.k + f.y
+  tracciato.moveTo(x, y)
+  let ultimo = lato(x, y, f)
+  x = a[2] * f.k + f.x
+  y = a[3] * f.k + f.y
+  let qui = lato(x, y, f)
+  for (let i = 4; i < a.length; i += 2) {
+    const nx = a[i] * f.k + f.x
+    const ny = a[i + 1] * f.k + f.y
+    const dopo = lato(nx, ny, f)
+    if ((ultimo & qui & dopo) === 0) {
+      tracciato.lineTo(x, y)
+      ultimo = qui
+    }
+    x = nx
+    y = ny
+    qui = dopo
+  }
+  tracciato.lineTo(x, y)
+  // Una linea fino al primo punto, e non closePath: Chrome a ogni closePath rifa' il riquadro di tutto il
+  // tracciato, e con migliaia di isole era un terzo di secondo a disegno.
+  if (chiusa) tracciato.lineTo(a[0] * f.k + f.x, a[1] * f.k + f.y)
 }

@@ -1227,7 +1227,8 @@
 
 .quiz-conferma {
   flex: none;
-  min-height: 54px;
+  /* Quanto il bottone, che a risposta data lascia il posto alla riga. */
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -1247,12 +1248,17 @@
   font-size: var(--text-headline);
   font-weight: 800;
   text-align: center;
-  color: var(--red);
+  color: var(--label-secondary);
+}
+
+.quiz-conferma__esito.is-giusta,
+.quiz-conferma__esito.is-sbagliata {
+  color: var(--green);
   animation: quiz-sale 300ms var(--ease-out) both;
 }
 
-.quiz-conferma__esito.is-giusta {
-  color: var(--green);
+.quiz-conferma__esito.is-sbagliata {
+  color: var(--red);
 }
 
 /* ──────────────────────────────  La fine  ─────────────────────────────── */
@@ -1825,6 +1831,16 @@
 
 .quiz-carta.is-cartina .quiz-carta__testo {
   font-size: 1.125rem;
+}
+
+/*
+ * Sui telefoni stretti con la bandiera e la sezione la domanda andava su quattro righe, e la cartina
+ * cambiava altezza da una domanda all'altra. La sezione la dice gia' l'icona in alto.
+ */
+@media (max-width: 380px) {
+  .quiz-carta.is-cartina .quiz-carta__bandierina ~ .quiz-carta__sezione {
+    display: none;
+  }
 }
 
 .quiz-carta__emblema {
