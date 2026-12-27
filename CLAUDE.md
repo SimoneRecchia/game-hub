@@ -3698,52 +3698,56 @@ cinque posti fissi: oltre il quarto c'e' un tondo con il numero.
 (`cartina/geometria.ts`), come le cartine dei telefoni: conserva le forme a ogni
 scala. La proiezione di prima accorciava le longitudini del coseno della
 latitudine di mezzo della vista, e fuori da quella latitudine il mondo si vedeva
-schiacciato. Il mondo si taglia a un meridiano, il 180 o l'Atlantico per
-l'Oceania (`taglioPer`): un poligono a cavallo si disegna due volte, spostato di
-un giro, e il ritaglio tiene quel che si vede. I riquadri lo sanno
-(`arcoMinimo`, `giroPrincipale`): la Russia arriva al 180 e lo passa di un niente
-per l'arrotondamento, e prima il suo riquadro era il mondo intero e il suo nome
-cadeva fuori dalla cartina. Si sposta e si ingrandisce con i pointer event, e un
-tocco cerca il paese anche attorno al dito (`formaVicina`, due anelli di punti;
-fiumi, laghi e pallini con `piuVicino`): un dito e' piu' grande di Malta.
-Sotto `SUPERFICIE_MINIMA_CARTINA` un paese non si chiede.
+schiacciato. Di lato il mondo gira e non finisce mai: ogni posto ha le sue
+coordinate una volta sola, e chi disegna e chi cerca il posto sotto il dito lo
+ripetono ogni `GIRO` (`giriSul` in `forme.ts`). In alto e in basso invece finisce,
+quindi da lontano la mappa e' alta quanto il riquadro e non si rimpicciolisce
+oltre (`kMinimo`): prima si vedevano i bordi, con la mappa piccola in mezzo.
+Nessun taglio a un meridiano: chi passa il 180 si srotola (`srotolata`), le righe
+che world-atlas mette lungo il 180 si tolgono dalle coste (`senzaTaglio` in
+`shared/topojson.ts`), e un anello che fa il giro del mondo, l'Artico, si chiude
+passando dal polo — senza, meta' ne restava fuori. Si sposta e si ingrandisce con
+i pointer event, e lasciata di slancio scorre ancora un po' (`lancia`). Un tocco
+cerca il paese anche attorno al dito (`formaVicina`, due anelli di punti; fiumi,
+laghi e pallini con `piuVicino`): un dito e' piu' grande di Malta. Sotto
+`SUPERFICIE_MINIMA_CARTINA` un paese non si chiede.
 
 **Muovere la cartina non la ridisegna.** Era un SVG di centomila punti con
 `non-scaling-stroke`, e ogni passo del dito rifaceva tutti i tracciati, e il
 render di React con loro: centoquaranta millesimi a passo su un telefono medio.
 Ora `Pittore` (`cartina/pittore.ts`) tiene un'immagine piu' larga dello schermo e
-un gesto ne cambia solo il `transform`, senza passare dallo stato di React. Si
-ridisegna quando l'immagine non basta piu' (`basta`: il bordo, o piu' di
-`INGRANDITA`), in fretta, con meno pixel e meno punti; e quando ci si ferma,
-nitida, in un Web Worker (`nitida.ts`), che manda l'immagine finita. Dove il
-worker non sa disegnare (iOS prima del 17) la fa la pagina. Le forme hanno i
-punti che servono a ogni scala (`forme.ts`, Douglas-Peucker fatto una volta), i
-tratti fuori dallo schermo si saltano, e coste e confini si tracciano una volta
-sola dagli archi di TopoJSON (`lineeDi`): i contorni sono quel che costa di piu'.
-I fogli sono quattro, perché scegliere un paese ne ridisegni uno e non il mondo,
-e il lampeggio sia solo l'opacita' del suo foglio. Un canvas non legge `var()`:
-i colori li legge `leggiColori` dai token, e li rilegge quando cambia il tema.
+un gesto ne cambia solo il `transform`, senza passare dallo stato di React.
+L'immagine la fa un Web Worker (`nitida.ts`): svelta mentre ci si muove, con meno
+pixel e meno punti, chiesta prima che serva (`anticipa`, `ANTICIPO_MS`) e piu'
+larga dalla parte dove si va; nitida quando ci si ferma. La svelta la faceva la
+pagina, e a mondo intero, che adesso si scorre senza fine, erano tre decimi di
+secondo fermi a ogni bordo raggiunto. La pagina disegna solo la prima, quella a
+carta cambiata, e tutte dove il worker non sa disegnare (iOS prima del 17). Gli
+anelli si chiudono con un `lineTo` e non con `closePath`: Chrome a ogni
+`closePath` rifa' il riquadro di tutto il tracciato, e con migliaia di isole il
+costo cresce al quadrato. Le forme hanno i punti che servono a ogni scala
+(`forme.ts`, Douglas-Peucker fatto una volta), i tratti fuori dallo schermo si
+saltano, e coste e confini si tracciano una volta sola dagli archi di TopoJSON
+(`lineeDi`): i contorni sono quel che costa di piu'. I fogli sono quattro, perché
+scegliere un paese ne ridisegni uno e non il mondo, e il lampeggio sia solo
+l'opacita' del suo foglio. Un canvas non legge `var()`: i colori li legge
+`leggiColori` dai token, e li rilegge quando cambia il tema.
 
-**La cartina e' una carta politica, nei colori dell'album.** Cinque tinte piene,
-quelle degli adesivi (`--carta-tinta-*`), con le coste nel filo d'inchiostro, e
-la cornice, i tasti e le pillole dei nomi di ogni altra carta; e due paesi che confinano non hanno mai la stessa: i confini di world-atlas sono
-archi condivisi, quindi chi ne ha uno in comune confina, e `coloriVicini`
-(`shared/topojson.ts`) li colora con DSATUR quando la cartina arriva, in una
-ventina di millisecondi. Sui 235 paesi del mondo cinque tinte bastano sempre, e
-vengono usate lo stesso numero di volte. I confini sono un filo scuro intero:
-erano bianchi su un colore solo, disegnati con `paint-order: stroke`, e il paese
-disegnato dopo ne copriva meta': sul telefono restava mezzo pixel bianco su una
-terra quasi bianca. Sotto le terre corre la riva, un tratto largo d'acqua bassa,
-e sul mare il reticolo ogni trenta gradi. In scuro le terre restano a colori, un
-gradino piu' basse, su un mare blu notte: per un periodo erano grigi spenti su
-un mare quasi nero, e la mappa sembrava di un'altra app. Quel che si e' scelto,
-giusto o sbagliato e' un adesivo — il colore pieno, il bordo bianco e il filo
-d'inchiostro (`bordoAdesivo`) —, e un paese che da li' e' un puntino ha anche un
-cerchio attorno (`cerchia`): con il solo colore la scelta si perdeva. La scelta
-e' indaco, per questo fra le tinte non c'e' il lilla, e ha un token suo
-(`--carta-scelta`), perché l'indaco dell'app in scuro e' un lilla chiaro. I
-paesi di contorno (`mostra`, `altro`) si schiariscono, con il filo indaco: una
-velatura d'indaco sulle tinte li faceva marroni.
+**La cartina ha due colori, e dicono che cosa si tocca.** Quel che si puo'
+scegliere e' chiaro, il resto e' quieto e sta sotto: le terre crema
+(`--carta-terra`) su un mare spento quando si cerca uno stato, i mari vivi
+(`--carta-mare-vivo`), con i loro confini, fra terre quiete
+(`--carta-terra-quieta`) quando si cerca un mare; fuori dalla zona della partita
+le terre sono quiete anche loro. La riga sotto lo dice a parole ("Tocca uno
+stato", `COSA_TOCCARE`). Per un periodo era una carta politica, cinque tinte
+dell'album su un mare azzurro e mai due vicini uguali: erano troppi colori, e la
+scelta non si vedeva. Ora il colore pieno e' solo di quel che si e' scelto, giusto
+o sbagliato, ed e' un adesivo — il bordo bianco e il filo d'inchiostro
+(`bordoAdesivo`) —; un paese che da li' e' un puntino ha anche un cerchio attorno
+(`cerchia`, misurato su tutte le isole insieme: l'Indonesia non ne ha una grande,
+ma si vede). La scelta e' indaco, con un token suo (`--carta-scelta`), perché
+l'indaco dell'app in scuro e' un lilla chiaro. I paesi di contorno (`mostra`) sono
+appena velati d'indaco, con il filo indaco.
 
 **Il pizzico del trackpad e' una rotella con il ctrl.** Chrome, Firefox ed Edge
 lo mandano cosi', a passi piccoli; Safari con i suoi GestureEvent, con la scala.
@@ -3758,13 +3762,18 @@ gia' i due puntatori.
 **La vista della cartina resta dove la lascia chi gioca.** La cartina e' una
 sola per tutta la partita, e da una domanda all'altra non salta sul continente
 della risposta: sarebbe un aiuto. La prima vista e' la zona della partita; a
-risposta data la cartina va sulla risposta e sulla scelta solo se sono piccole o
-fuori dallo schermo, con un margine in pixel per i nomi (`MARGINE_NOMI`), e alla
-domanda dopo torna dov'era. Il mondo c'e' sempre tutto: scelta una zona, fuori
-le terre si attenuano e non si toccano, ma non spariscono, altrimenti non si
-capirebbe dove si e'. A risposta data la cartina smette di essere muta: i nomi
-della risposta, della scelta e dei posti della domanda, con la bandiera dei
-paesi, e quelli dei paesi intorno dove c'e' posto.
+risposta data la cartina si sposta quanto basta per far vedere la risposta, e la
+scelta se ci stanno tutte e due, senza mai cambiare lo zoom (`mostraPosti`, con
+`MARGINE_NOMI` per i nomi e il posto dei bottoni), e con Avanti resta li'. Prima
+ingrandiva e alla domanda dopo tornava indietro, e sembrava un difetto. Per lo
+stesso motivo il riquadro non cambia altezza fra la domanda e l'esito: la riga
+sotto c'e' sempre, e nella sfida il posto della barra del tempo resta. Il mondo
+c'e' sempre tutto: scelta una zona, fuori le terre si attenuano e non si toccano,
+ma non spariscono, altrimenti non si capirebbe dove si e'. A risposta data la
+cartina smette di essere muta: i nomi della risposta e della scelta, che non
+coprono quel che indicano (`nomi.ts`), quelli dei posti della domanda, con la
+bandiera, e dei paesi intorno solo dove c'e' posto: con il Danubio erano dieci
+pillole una sull'altra.
 
 **Dentro una griglia CSS le percentuali mentono, su Safari.** Il Wordle era
 tagliato ai lati su iPhone: `width: min(100%, ..., 83.34cqh)` dentro un

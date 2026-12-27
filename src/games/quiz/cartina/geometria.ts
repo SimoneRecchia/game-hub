@@ -13,15 +13,15 @@
  * conserva le forme a ogni scala, e l'Italia ha la sua forma sia sul mondo
  * intero sia da vicino. La proiezione di prima accorciava le longitudini del
  * coseno della latitudine di mezzo della vista, e fuori da quella latitudine
- * la cartina si vedeva schiacciata. Il mondo si taglia a un meridiano, di solito
- * il 180: un poligono che lo attraversa si disegna due volte, spostato di un
- * giro, e il ritaglio della cartina tiene la parte che si vede.
+ * la cartina si vedeva schiacciata. Di lato il mondo gira all'infinito: ogni
+ * posto ha le sue coordinate una volta sola, e chi disegna o cerca un tocco lo
+ * trova a ogni giro, 360 unita' piu' in la' (`GIRO` in `forme.ts`).
  */
 
 import { api } from '@/lib/api'
 import { URL_ACQUE, URL_CONFINI, decodificaLinea, type GeometrieQuiz } from '@shared/quiz-dati'
-import { coloriVicini, forme, lineeDi, partiPrincipali, poligoniGeoJson, type Poligono, type Topologia } from '@shared/topojson'
-import type { FormaCartina } from './forme'
+import { forme, lineeDi, partiPrincipali, poligoniGeoJson, type Poligono, type Topologia } from '@shared/topojson'
+import { GIRO, type FormaCartina } from './forme'
 
 export type PuntoXY = [number, number]
 
@@ -32,12 +32,7 @@ export interface Luogo {
   poligoni: Poligono[]
   /** Le parti che contano per inquadrarlo: la Francia senza la Guyana. */
   principali: Poligono[]
-  /** Il colore della carta politica, dei paesi: diverso da quello di ogni paese che confina. */
-  tinta?: number
 }
-
-/** Quanti colori ha la carta politica: `--carta-tinta-0`... in tokens.css. */
-export const TINTE_PAESI = 5
 
 export interface Tratti {
   id: string
@@ -68,13 +63,11 @@ export function caricaMondo(): Promise<Mondo> {
   mondo ??= scarica<Topologia>(URL_CONFINI)
     .then((topo) => {
       const elenco = forme(topo, 'countries')
-      const tinte = coloriVicini(elenco, TINTE_PAESI)
       const paesi = elenco.map((f) => ({
         id: `n${f.id}`,
         nome: f.nome,
         poligoni: f.poligoni,
         principali: partiPrincipali(f.poligoni),
-        tinta: tinte.get(f.id),
       }))
       return { paesi, ...lineeDi(topo, elenco) }
     })
@@ -155,41 +148,30 @@ export function latitudine(y: number): number {
 }
 
 export interface Proiezione {
-  /** Il meridiano a est del quale si taglia il mondo: il mondo va da `taglio - 360` a `taglio`. */
-  taglio: number
+  /** Il giro principale, dal 180 al 180: e' solo da dove si comincia a contare. */
   ovest: number
   est: number
   alto: number
   basso: number
   /** Longitudine e latitudine in coordinate della cartina: la y cresce verso sud. */
   punto: (lon: number, lat: number) => PuntoXY
-  /** Il contrario: da un punto della cartina ai gradi. */
-  gradi: (x: number, y: number) => PuntoXY
 }
 
-export function proiezione(taglio = 180): Proiezione {
-  const ovest = taglio - 360
-  const x = (lon: number) => ((((lon - ovest) % 360) + 360) % 360) + ovest
+export function proiezione(): Proiezione {
+  const x = (lon: number) => ((((lon + 180) % GIRO) + GIRO) % GIRO) - 180
   return {
-    taglio,
-    ovest,
-    est: taglio,
+    ovest: -180,
+    est: 180,
     alto: -mercatore(NORD),
     basso: -mercatore(SUD),
     punto: (lon, lat) => [x(lon), -mercatore(lat)],
-    gradi: (px, py) => [px > 180 ? px - 360 : px < -180 ? px + 360 : px, latitudine(-py)],
   }
-}
-
-/** Il taglio per un riquadro: il 180, o l'Atlantico se il riquadro lo passa (l'Oceania). */
-export function taglioPer([, , est]: readonly number[]): number {
-  return est > 180 ? 330 : 180
 }
 
 /**
  * I punti di una linea in coordinate della cartina, senza salti: ogni punto
- * prende il giro piu' vicino al precedente, così un'isola a cavallo del taglio
- * resta intera, un po' fuori dal mondo, e la si ridisegna spostata di un giro.
+ * prende il giro piu' vicino al precedente, così un'isola a cavallo del 180
+ * resta intera.
  */
 function srotolata(linea: ReadonlyArray<readonly [number, number]>, p: Proiezione): PuntoXY[] {
   const punti: PuntoXY[] = []
@@ -204,19 +186,6 @@ function srotolata(linea: ReadonlyArray<readonly [number, number]>, p: Proiezion
     prima = x
   }
   return punti
-}
-
-/** Gli spostamenti di un giro con cui una linea srotolata cade nel mondo: di solito uno, a volte due. */
-function giri(punti: readonly PuntoXY[], p: Proiezione): number[] {
-  let min = Infinity
-  let max = -Infinity
-  for (const [x] of punti) {
-    if (x < min) min = x
-    if (x > max) max = x
-  }
-  const esito: number[] = []
-  for (const k of [-360, 0, 360]) if (max + k > p.ovest && min + k < p.est) esito.push(k)
-  return esito
 }
 
 /** Gli anelli di un luogo: il bordo di ogni poligono e i suoi buchi. */
@@ -386,14 +355,14 @@ export function proietta(id: string, parti: ReadonlyArray<ReadonlyArray<readonly
   for (const parte of parti) {
     if (parte.length === 0) continue
     const punti = srotolata(parte, p)
-    for (const k of giri(punti, p)) {
-      const a = new Float64Array(punti.length * 2)
-      punti.forEach(([x, y], i) => {
-        a[i * 2] = x + k
-        a[i * 2 + 1] = y
-      })
-      linee.push(a)
+    const [primo, ultimo] = [punti[0], punti[punti.length - 1]]
+    // Un anello che fa il giro del mondo — l'Artico, l'Antartide — non si richiude: finisce un giro piu' in la'.
+    // Lo si chiude passando dal polo, altrimenti una riga dritta ne lascerebbe fuori meta'.
+    if (chiusa && Math.abs(ultimo[0] - primo[0]) > GIRO / 2) {
+      const polo = primo[1] < 0 ? -mercatore(85) : mercatore(85)
+      punti.push([ultimo[0], polo], [primo[0], polo])
     }
+    linee.push(Float64Array.from(punti.flat()))
   }
   return { id, linee, chiusa }
 }
@@ -430,15 +399,19 @@ function dentro(x: number, y: number, a: Float64Array): boolean {
  * un fiume o un pallino a qualche pixel dal dito vale lo stesso. Un dito e'
  * largo come Malta, e un fiume sottile come un capello.
  */
-export function piuVicino(x: number, y: number, raggio: number, posti: readonly LineeProiettate[]): string | null {
+export function piuVicino(dito: number, y: number, raggio: number, posti: readonly LineeProiettate[]): string | null {
   let migliore: string | null = null
   let distanza = raggio
+  const x = dito - GIRO * Math.round(dito / GIRO)
   for (const posto of posti) {
     for (const linea of posto.linee) {
-      const d = posto.chiusa && dentro(x, y, linea) ? 0 : distanzaDaLinea(x, y, linea)
-      if (d < distanza) {
-        distanza = d
-        migliore = posto.id
+      // Lo stesso posto al giro prima e a quello dopo: il dito puo' stare dall'altra parte del 180.
+      for (const qui of [x, x - GIRO, x + GIRO]) {
+        const d = posto.chiusa && dentro(qui, y, linea) ? 0 : distanzaDaLinea(qui, y, linea)
+        if (d < distanza) {
+          distanza = d
+          migliore = posto.id
+        }
       }
     }
   }
@@ -450,7 +423,9 @@ export function formaSotto(x: number, y: number, forme: readonly FormaCartina[])
   for (let i = forme.length - 1; i >= 0; i -= 1) {
     let si = false
     for (const a of forme[i].anelli) {
-      if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1 && dentro(x, y, a.punti)) si = !si
+      if (y < a.y0 || y > a.y1) continue
+      const qui = x + GIRO * Math.ceil((a.x0 - x) / GIRO)
+      if (qui <= a.x1 && dentro(qui, y, a.punti)) si = !si
     }
     if (si) return forme[i].id
   }

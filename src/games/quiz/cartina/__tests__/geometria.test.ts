@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proiezione, puntoDelNome, riquadroDi, unisciRiquadri } from '../geometria'
 
-const p = proiezione(180)
+const p = proiezione()
 
 /** Un anello rettangolare in gradi, da ovest a est. */
 function rettangolo(o: number, s: number, e: number, n: number): Array<[number, number]> {

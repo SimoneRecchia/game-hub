@@ -6,9 +6,10 @@
  * la cartina e' un'immagine piu' larga dello schermo, su un canvas: spostarla e
  * ingrandirla vuol dire muovere quell'immagine, che la scheda grafica fa senza
  * ridisegnare niente. Si ridisegna solo quando l'immagine non basta piu' — il
- * dito e' arrivato al suo bordo, o l'ha ingrandita tanto che si vede sgranata —,
- * e allora in fretta, con meno pixel e meno punti. Quella nitida la fa un Web
- * Worker quando ci si ferma, e si posa quando arriva: il dito non l'aspetta mai.
+ * dito sta per arrivare al suo bordo, o l'ha ingrandita tanto che si vede
+ * sgranata —, e la fa un Web Worker: in fretta, con meno pixel e meno punti,
+ * mentre ci si muove, e nitida quando ci si ferma. Si posa quando arriva: il dito
+ * non l'aspetta mai. La pagina disegna da se' solo la prima, o dove il worker non sa.
  *
  * I fogli sono quattro, uno sopra l'altro: la carta, che non sa niente della
  * partita; i posti accesi; il posto scelto o quello giusto, da solo perché e'
@@ -25,16 +26,15 @@ import {
   insieme,
   pixelDi,
   pulisci,
-  ritaglia,
   tondi,
   bordoAdesivo,
   type Carta,
   type Penna,
   type Colori,
 } from './disegno'
-import type { Anello, Foglio, FormaCartina } from './forme'
+import { GIRO, giriSul, type Anello, type Foglio, type FormaCartina } from './forme'
 import type { Proiezione } from './geometria'
-import { apriNitida, disegnaNitida } from './nitida'
+import { apriNitida, disegnaNitida, disegnaDaParte } from './nitida'
 import { disponi, type NomeForte, type NomePaese, type NomiDisposti } from './nomi'
 
 export interface Vista {
@@ -46,7 +46,7 @@ export interface Vista {
 
 export type StatoPosto = 'giusta' | 'accettata' | 'scelta' | 'sbagliata' | 'altro' | 'mostra'
 
-export interface Contenuto extends Omit<Carta, 'mondo'> {
+export interface Contenuto extends Carta {
   /** I posti accesi, e come. */
   stati: ReadonlyMap<string, StatoPosto>
   nomiForti: readonly NomeForte[]
@@ -54,13 +54,18 @@ export interface Contenuto extends Omit<Carta, 'mondo'> {
 }
 
 /** Quanto l'immagine sporge dallo schermo, per parte: in proporzione, e al massimo in pixel. */
-const SPORGE = 0.3
+const SPORGE = 0.42
 const SPORGE_MASSIMO = 220
 /** Di quanto si ingrandisce o si rimpicciolisce l'immagine prima di rifarla. */
 const INGRANDITA = 1.35
+/** Con quanto anticipo si chiede l'immagine dopo, in millesimi: il tempo di disegnarla. */
+const ANTICIPO_MS = 220
 /** Dopo quanto che la cartina e' ferma la si ridisegna nitida. */
 const FERMA_MS = 110
 const DURATA_VOLO_MS = 560
+/** Sotto questa velocita', in pixel al millesimo, la cartina lasciata si ferma dov'e'. */
+const SLANCIO_MINIMO = 0.12
+const FRENATA_MS = 260
 /**
  * I pixel veri per pixel della pagina: a cartina ferma quelli dello schermo,
  * mentre si muove meno, perché un disegno fatto a meta' di un gesto deve stare
@@ -84,8 +89,7 @@ function leggiColori(nodo: HTMLElement): Colori {
   return colori
 }
 
-/** Quanto copre ogni stato, sulle terre e sui mari: sotto si vede la carta. Zero, non si disegna. */
-const COPRE_TERRA: Record<StatoPosto, number> = { giusta: 1, scelta: 1, sbagliata: 1, mostra: 0.6, altro: 0.6, accettata: 0 }
+/** Quanto copre ogni stato sui mari: sotto si vede l'acqua. Zero, non si disegna. */
 const COPRE_ACQUA: Record<StatoPosto, number> = {
   giusta: 0.85,
   scelta: 0.85,
@@ -102,7 +106,7 @@ const vivo = (s: StatoPosto) => s === 'giusta' || s === 'scelta'
 const forte = (s: StatoPosto) => vivo(s) || s === 'sbagliata'
 
 /** Sotto questi pixel un posto acceso ha anche un cerchio attorno: Malta, da lontano, e' un puntino. */
-const PICCOLO = 20
+const PICCOLO = 16
 
 /** L'isola piu' grande di una forma: e' quella che si vede. */
 function principale(forma: FormaCartina): Anello | undefined {
@@ -111,15 +115,15 @@ function principale(forma: FormaCartina): Anello | undefined {
 }
 
 function piccola(forma: FormaCartina, f: Foglio): boolean {
-  const a = principale(forma)
-  return !!a && Math.max(a.x1 - a.x0, a.y1 - a.y0) * f.k < PICCOLO
+  // Tutte le isole insieme: l'Indonesia non ne ha una grande, ma si vede benissimo.
+  const area = forma.anelli.reduce((s, a) => s + (a.x1 - a.x0) * (a.y1 - a.y0), 0)
+  return Math.sqrt(area) * f.k < PICCOLO
 }
 
 function cerchia(g: Penna, forma: FormaCartina, f: Foglio, tinta: string, colori: Colori): void {
   const a = principale(forma)
   if (!a) return
-  const t = new Path2D()
-  t.arc(((a.x0 + a.x1) / 2) * f.k + f.x, ((a.y0 + a.y1) / 2) * f.k + f.y, 19, 0, Math.PI * 2)
+  const t = tondi([{ x: (a.x0 + a.x1) / 2, y: (a.y0 + a.y1) / 2 }], 19, f)
   bordoAdesivo(g, t, 7, colori)
   g.strokeStyle = tinta
   g.lineWidth = 4
@@ -161,8 +165,15 @@ export class Pittore {
   private quiete: ReturnType<typeof setTimeout> | undefined
   /** Quale immagine nitida si aspetta: una arrivata dopo che qualcosa e' cambiato si butta. */
   private attesa = 0
+  /** L'immagine svelta chiesta in anticipo: una per volta. */
+  private inArrivo = false
+  /** Quante volte ha disegnato la pagina: un'immagine chiesta prima e' vecchia. */
+  private disegnate = 0
+  /** Quanto corre la cartina, al millesimo: per sapere dove sara'. */
+  private corsa = { t: 0, x: 0, y: 0, v: null as Vista | null }
   private smonta: Array<() => void> = []
-  private readonly mondo: Carta['mondo']
+  /** Dopo un trascinamento lasciato di slancio la cartina scorre ancora un po', in pixel al millesimo. */
+  private slancio: { vx: number; vy: number; ultimo: number; limita: (v: Vista) => Vista } | null = null
 
   constructor(
     private readonly nodo: HTMLElement,
@@ -170,13 +181,6 @@ export class Pittore {
     private readonly pillole: HTMLElement,
     private readonly p: Proiezione,
   ) {
-    this.mondo = {
-      ovest: p.ovest,
-      est: p.est,
-      alto: p.alto,
-      basso: p.basso,
-      paralleli: [-60, -30, 0, 30, 60].map((lat) => p.punto(0, lat)[1]),
-    }
     // I colori sono quelli del tema, che si cambia dal profilo o dal telefono.
     const tema = () => {
       this.colori = null
@@ -216,7 +220,7 @@ export class Pittore {
     const { stati: _s, nomiForti: _f, nomiPaesi: _p, ...carta } = contenuto
     const campi = Object.keys(carta) as Array<keyof typeof carta>
     const cambiata = !prima || campi.some((c) => prima[c] !== contenuto[c])
-    if (cambiata) this.carta = { ...carta, mondo: this.mondo }
+    if (cambiata) this.carta = carta
     this.segna(cambiata)
     if (prima?.stati !== contenuto.stati) this.anima(prima?.stati, contenuto.stati)
   }
@@ -227,11 +231,23 @@ export class Pittore {
     this.segna(true)
   }
 
-  vai(v: Vista, volando = false): void {
+  /** Il mondo gira: di una vista si prende il giro piu' vicino a dove si e', cosi' ci si va per la via corta. */
+  vai(vista: Vista, volando = false): void {
     clearTimeout(this.quiete)
+    this.slancio = null
+    const centro = (n: Vista) => (this.misura.w / 2 - n.x) / n.k
+    const giri = this.attuale ? Math.round((centro(this.attuale) - centro(vista)) / GIRO) : 0
+    const v = giri === 0 ? vista : { ...vista, x: vista.x - giri * GIRO * vista.k }
     this.volo =
       volando && this.attuale && !senzaMovimento() ? { da: this.attuale, a: v, inizio: performance.now() } : null
     if (!this.volo) this.attuale = v
+    this.chiedi()
+  }
+
+  /** Il dito ha lasciato la cartina mentre la spingeva: va avanti da sola e rallenta. */
+  lancia(vx: number, vy: number, limita: (v: Vista) => Vista): void {
+    if (senzaMovimento() || Math.hypot(vx, vy) < SLANCIO_MINIMO) return
+    this.slancio = { vx, vy, ultimo: performance.now(), limita }
     this.chiedi()
   }
 
@@ -263,16 +279,86 @@ export class Pittore {
       if (t < 1) this.chiedi()
       else this.volo = null
     }
+    const { slancio } = this
+    if (slancio && this.attuale) {
+      const adesso = performance.now()
+      const dt = Math.min(50, adesso - slancio.ultimo)
+      const { k, x, y } = this.attuale
+      this.attuale = slancio.limita({ k, x: x + slancio.vx * dt, y: y + slancio.vy * dt })
+      const frena = Math.exp(-dt / FRENATA_MS)
+      this.slancio = { ...slancio, vx: slancio.vx * frena, vy: slancio.vy * frena, ultimo: adesso }
+      if (Math.hypot(this.slancio.vx, this.slancio.vy) < SLANCIO_MINIMO / 4) this.slancio = null
+      else this.chiedi()
+    }
     const v = this.attuale
     if (!v || !this.contenuto || this.misura.w === 0 || this.misura.h === 0) return
 
     const nuova = this.daRifare.carta
-    if (nuova || !this.basta(v)) this.disegna(v)
-    else if (this.daRifare.accesi) this.disegnaAccesi()
+    this.misuraCorsa(v)
+    if (nuova || !this.foglio || (!this.basta(v) && !disegnaDaParte())) this.disegna(v)
+    else {
+      if (this.daRifare.accesi) this.disegnaAccesi()
+      if (disegnaDaParte() && !this.inArrivo && !(this.basta(v) && this.basta(this.fraPoco(v)))) void this.anticipa(v)
+    }
     this.sposta(v)
 
     clearTimeout(this.quiete)
-    if (!this.volo && !this.nitida(v)) this.quiete = setTimeout(() => void this.rifinisci(v), nuova ? 0 : FERMA_MS)
+    if (!this.volo && !this.slancio && !this.nitida(v)) this.quiete = setTimeout(() => void this.rifinisci(v), nuova ? 0 : FERMA_MS)
+  }
+
+  private misuraCorsa(v: Vista): void {
+    const { corsa } = this
+    const adesso = performance.now()
+    const dt = adesso - corsa.t
+    const ferma = !corsa.v || dt > 100 || dt <= 0
+    this.corsa = { t: adesso, v, x: ferma ? 0 : (v.x - corsa.v!.x) / dt, y: ferma ? 0 : (v.y - corsa.v!.y) / dt }
+    // Con lo zoom si muove tutto: conta la scala, e non da che parte si va.
+    if (corsa.v && corsa.v.k !== v.k) this.corsa.x = this.corsa.y = 0
+  }
+
+  /** Dove sara' la cartina quando arriva un'immagine chiesta adesso; mai oltre quel che un'immagine copre. */
+  private fraPoco(v: Vista): Vista {
+    const { bx, by } = this.sporge()
+    const passo = (vel: number, b: number) => Math.max(-b * 0.8, Math.min(b * 0.8, vel * ANTICIPO_MS))
+    return { k: v.k, x: v.x + passo(this.corsa.x, bx), y: v.y + passo(this.corsa.y, by) }
+  }
+
+  /** Chiede al worker l'immagine dopo, che sporge di piu' dalla parte dove si va. */
+  private async anticipa(v: Vista): Promise<void> {
+    const { carta, colori, disegnate } = this
+    if (!carta || !colori) return
+    this.inArrivo = true
+    const poi = this.fraPoco(v)
+    // A meta' strada: davanti resta posto, e quel che si vede adesso ci sta ancora.
+    const foglio = this.foglioPer({ k: v.k, x: (v.x + poi.x) / 2, y: (v.y + poi.y) / 2 }, true)
+    const immagine = await disegnaNitida(carta, foglio, colori)
+    this.inArrivo = false
+    if (!immagine || this.richiesta < 0 || disegnate !== this.disegnate || carta !== this.carta || colori !== this.colori) {
+      immagine?.close()
+      if (this.richiesta >= 0) this.chiedi()
+      return
+    }
+    // Quella nitida puo' essere gia' arrivata: se basta, e' meglio lei.
+    if (this.foglio && !this.foglio.svelto && this.attuale && this.basta(this.attuale)) {
+      immagine.close()
+      return
+    }
+    this.posa(immagine, foglio, v)
+    if (!this.basta(this.attuale!)) this.chiedi()
+  }
+
+  /** Un'immagine del worker al posto di quella di adesso. */
+  private posa(immagine: ImageBitmap, foglio: Foglio, v: Vista): void {
+    this.foglio = foglio
+    this.dipinta = v
+    const g = this.prepara(this.fogli.carta)
+    if (g) {
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.drawImage(immagine, 0, 0)
+    }
+    immagine.close()
+    this.disegnaAccesi()
+    this.sposta(this.attuale!)
   }
 
   /** L'immagine e' quella di questa vista, con tutti i pixel dello schermo. */
@@ -293,33 +379,31 @@ export class Pittore {
       immagine?.close()
       return
     }
+    if (immagine) {
+      this.posa(immagine, foglio, v)
+      return
+    }
     this.foglio = foglio
     this.dipinta = v
     const g = this.prepara(this.fogli.carta)
-    if (g && immagine) {
-      g.setTransform(1, 0, 0, 1, 0, 0)
-      g.drawImage(immagine, 0, 0)
-      immagine.close()
-    } else if (g) {
-      disegnaCarta(g, this.carta, foglio, this.colori)
-    }
+    if (g) disegnaCarta(g, this.carta, foglio, this.colori)
     this.disegnaAccesi()
     this.sposta(this.attuale)
   }
 
-  /** L'immagine copre ancora tutto il mondo che si vede, senza essere stirata troppo. */
+  /** L'immagine copre ancora tutto quel che si vede, senza essere stirata troppo. */
   private basta(v: Vista, f = this.foglio): boolean {
     if (!f) return false
     const s = v.k / f.k
     if (s > INGRANDITA || s < 1 / INGRANDITA) return false
     const { p, misura } = this
     const copre = (da: number, a: number, o: number, schermo: number, of: number, largo: number) => {
-      // Il tratto di mondo che si vede, in coordinate della cartina; fuori dal mondo non c'e' niente da coprire.
+      // Il tratto che si vede, in coordinate della cartina; sopra e sotto il mondo non c'e' niente da coprire.
       const primo = Math.max(da, -o / v.k)
       const ultimo = Math.min(a, (schermo - o) / v.k)
       return primo >= ultimo || (primo * f.k + of >= -0.5 && ultimo * f.k + of <= largo + 0.5)
     }
-    return copre(p.ovest, p.est, v.x, misura.w, f.x, f.w) && copre(p.alto, p.basso, v.y, misura.h, f.y, f.h)
+    return copre(-Infinity, Infinity, v.x, misura.w, f.x, f.w) && copre(p.alto, p.basso, v.y, misura.h, f.y, f.h)
   }
 
   /** Mette l'immagine e le pillole dove le vuole la vista: solo trasformazioni. */
@@ -332,22 +416,29 @@ export class Pittore {
     const nodi = this.pillole.children
     this.contenuto!.nomiForti.forEach((n, i) => {
       const nodo = nodi[i] as HTMLElement | undefined
-      const [dx, dy] = this.disposti.forti[i] ?? [0, 0]
-      if (nodo) {
-        nodo.style.transform =
-          `translate(${n.xy[0] * v.k + v.x + dx}px, ${n.xy[1] * v.k + v.y + dy}px) ` +
-          (n.sopra ? 'translate(-50%, calc(-100% - 7px))' : 'translate(-50%, -50%)')
-      }
+      if (!nodo) return
+      const dove = this.disposti.forti[i]
+      nodo.style.visibility = dove ? '' : 'hidden'
+      if (!dove) return
+      const [dx, dy] = dove
+      // Il posto c'e' a ogni giro del mondo, il suo nome una volta: dove e' piu' vicino al centro.
+      const x = n.xy[0] * v.k + v.x
+      const giro = GIRO * v.k * Math.round((x - this.misura.w / 2) / (GIRO * v.k))
+      nodo.style.transform = `translate(${x - giro + dx}px, ${n.xy[1] * v.k + v.y + dy}px) translate(-50%, -50%)`
     })
   }
 
   /* ── Il disegno ── */
 
+  private sporge(): { bx: number; by: number } {
+    const quanto = (l: number) => Math.round(Math.min(SPORGE_MASSIMO, l * SPORGE))
+    return { bx: quanto(this.misura.w), by: quanto(this.misura.h) }
+  }
+
   /** Il foglio di una vista: lo schermo, e quel che sporge tutto attorno. */
   private foglioPer(v: Vista, svelto: boolean): Foglio {
     const { w, h } = this.misura
-    const bx = Math.round(Math.min(SPORGE_MASSIMO, w * SPORGE))
-    const by = Math.round(Math.min(SPORGE_MASSIMO, h * SPORGE))
+    const { bx, by } = this.sporge()
     const schermo = Math.min(PUNTI_MASSIMI, window.devicePixelRatio || 1)
     const punti = svelto ? Math.min(PUNTI_SVELTI, schermo) : schermo
     return { k: v.k, x: v.x + bx, y: v.y + by, w: w + 2 * bx, h: h + 2 * by, punti, svelto }
@@ -369,13 +460,14 @@ export class Pittore {
     return g
   }
 
-  /** Il disegno svelto, a meta' di un gesto o in attesa di quello nitido. */
+  /** Il disegno svelto fatto dalla pagina: il primo, a carta cambiata, o dove il worker non sa disegnare. */
   private disegna(v: Vista): void {
     if (!this.colori) {
       this.colori = leggiColori(this.nodo)
       this.carattere = getComputedStyle(this.nodo).fontFamily
     }
     this.attesa += 1
+    this.disegnate += 1
     this.foglio = this.foglioPer(v, true)
     this.dipinta = v
     const g = this.prepara(this.fogli.carta)
@@ -420,11 +512,13 @@ export class Pittore {
     g.strokeStyle = colori.alone
     g.fillStyle = colori.nome
     for (const n of this.disposti.paesi) {
-      const x = n.xy[0] * f.k + f.x
       const y = n.xy[1] * f.k + f.y
-      if (x < -120 || y < -20 || x > f.w + 120 || y > f.h + 20) continue
-      g.strokeText(n.testo, x, y)
-      g.fillText(n.testo, x, y)
+      if (y < -20 || y > f.h + 20) continue
+      for (const giro of giriSul(f, n.xy[0], n.xy[0], 120)) {
+        const x = (n.xy[0] + giro) * f.k + f.x
+        g.strokeText(n.testo, x, y)
+        g.fillText(n.testo, x, y)
+      }
     }
   }
 
@@ -449,8 +543,6 @@ export class Pittore {
       return t
     }
 
-    g.save()
-    ritaglia(g, this.mondo, f)
     let mari = 0
     const mare = (id: string, tinta: string, quanto: number, adesivo = false) => {
       const forma = quanto > 0 && trova(c.acque, id)
@@ -478,18 +570,20 @@ export class Pittore {
 
     g.lineJoin = 'round'
     for (const [id, s] of stati) {
-      const forma = COPRE_TERRA[s] > 0 && trova(c.paesi, id)
+      const forma = s !== 'accettata' && trova(c.paesi, id)
       if (!forma) continue
+      const t = insieme([forma], f)
       if (forte(s)) {
         if (piccola(forma, f)) cerchia(g, forma, f, colore(s), colori)
-        bordoAdesivo(g, insieme([forma], f), 5, colori)
+        bordoAdesivo(g, t, 5, colori)
+      } else {
+        g.strokeStyle = colori.scelta
+        g.lineWidth = 3
+        g.stroke(t)
       }
-      // I paesi di contorno si schiariscono, con il filo della scelta: una velatura d'indaco sulle tinte le faceva marroni.
-      const t = campisci(forma, forte(s) ? colore(s) : colori.bordo, COPRE_TERRA[s])
-      if (forte(s)) continue
-      g.strokeStyle = colore(s)
-      g.lineWidth = 1.8
-      g.stroke(t)
+      // Il colore va sopra il contorno, che resta fuori: dentro passerebbe anche dove il 180 taglia la Russia.
+      g.fillStyle = forte(s) ? colore(s) : colori.contorno
+      g.fill(t)
     }
     if (sfiorato) {
       const forma = trova(c.paesi, sfiorato)
@@ -525,14 +619,13 @@ export class Pittore {
       const q = c.pallini.filter((x) => x.id === id)
       if (q.length === 0) continue
       const raggio = forte(s) ? 6.5 : 4.5
-      g.fillStyle = colori.costa
+      g.fillStyle = colori.filo
       g.fill(tondi(q, raggio + 4, f))
       g.fillStyle = colori.bordo
       g.fill(tondi(q, raggio + 2.25, f))
       g.fillStyle = s === 'accettata' ? colori.pallino : colore(s)
       g.fill(tondi(q, raggio, f))
     }
-    g.restore()
   }
 
   /** Il posto scelto salta fuori, quello giusto lampeggia due volte: solo l'opacita' del loro foglio. */

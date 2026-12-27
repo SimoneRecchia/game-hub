@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Adesivo, useCodaAdesivi } from '@/components/Adesivo'
 import { Button } from '@/components/Button'
 import { Coriandoli, useFesta } from '@/components/Elementi'
@@ -20,7 +20,7 @@ import {
 } from '@shared/quiz'
 import { giornoInLettere, urlVoce } from '@shared/quiz-cultura'
 import type { CittaQuiz } from '@shared/quiz-dati'
-import type { AreaQuiz, DomandaQuiz, IndiceQuiz, OpzioneQuiz, SpiegazioneQuiz } from '@shared/quiz-domande'
+import type { AreaQuiz, DomandaQuiz, IndiceQuiz, OpzioneQuiz, SpiegazioneQuiz, StratoCartina } from '@shared/quiz-domande'
 import { adesivoFine, adesivoGiusta, adesivoSbagliata, adesivoTempo } from './adesivi'
 import { misureBandiera, urlBandiera } from './bandiere'
 import { Cartina, type EsitoCartina, type PuntoCartina } from './cartina/Cartina'
@@ -220,8 +220,7 @@ export function Via({ categoria, durata = VIA_MS }: { categoria: CategoriaQuiz; 
 function Gioco({ p, categoria }: { p: VistaPartita; categoria: CategoriaQuiz }) {
   const d = p.domanda
   const esito = p.fase === 'esito' ? p.ultima : null
-  const [sceltaCartina, setSceltaCartina] = useState<string | null>(null)
-  useEffect(() => setSceltaCartina(null), [p.indice])
+  const [sceltaCartina, setSceltaCartina] = useSceltaSullaCartina(p.indice)
 
   const sullaCartina = !!d?.cartina
   const geografia = diGeografia(categoria)
@@ -317,17 +316,18 @@ function Gioco({ p, categoria }: { p: VistaPartita; categoria: CategoriaQuiz }) 
             />
           </div>
           <div className="quiz-conferma">
+            {/* La riga c'e' sempre: comparendo a risposta data accorcerebbe la cartina, che si muoverebbe. */}
             {esito ? (
-              <>
-                <p className={`quiz-conferma__esito${esito.risposta.giusta ? ' is-giusta' : ''}`}>
-                  {esito.risposta.giusta
-                    ? 'Trovato!'
-                    : `${esito.risposta.scelta === null ? 'Tempo scaduto' : 'Sbagliato'} · giusta: ${
-                        esito.risposta.risposta
-                      }`}
-                </p>
-                {manuale && <Avanti p={p} />}
-              </>
+              <p className={`quiz-conferma__esito${esito.risposta.giusta ? ' is-giusta' : ' is-sbagliata'}`}>
+                {esito.risposta.giusta
+                  ? 'Trovato!'
+                  : `${esito.risposta.scelta === null ? 'Tempo scaduto' : 'Sbagliato'} · giusta: ${esito.risposta.risposta}`}
+              </p>
+            ) : (
+              <p className="quiz-conferma__esito">{COSA_TOCCARE[d.cartina!.strato]}</p>
+            )}
+            {esito ? (
+              manuale && <Avanti p={p} />
             ) : (
               <Button
                 size="lg"
@@ -336,7 +336,7 @@ function Gioco({ p, categoria }: { p: VistaPartita; categoria: CategoriaQuiz }) 
                 loading={p.inviando}
                 onClick={() => sceltaCartina && rispondi(sceltaCartina)}
               >
-                {sceltaCartina ? 'È qui' : 'Tocca la cartina'}
+                È qui
               </Button>
             )}
           </div>
@@ -392,6 +392,26 @@ function Gioco({ p, categoria }: { p: VistaPartita; categoria: CategoriaQuiz }) 
       )}
     </>
   )
+}
+
+/**
+ * Il posto toccato sulla cartina, per la domanda di adesso. Porta il numero della domanda, e non si
+ * azzera con un effetto: la scelta di prima si rivedeva per un attimo, accesa, sulla domanda nuova.
+ */
+export function useSceltaSullaCartina(indice: number): [string | null, (id: string) => void] {
+  const [scelta, setScelta] = useState<{ indice: number; id: string } | null>(null)
+  const scegli = useCallback((id: string) => setScelta({ indice, id }), [indice])
+  return [scelta?.indice === indice ? scelta.id : null, scegli]
+}
+
+/** Che cosa si cerca sulla cartina, sotto di lei: con i due colori dice che cosa si tocca. */
+export const COSA_TOCCARE: Record<StratoCartina, string> = {
+  paesi: 'Tocca uno stato',
+  capitali: 'Tocca un pallino',
+  citta: 'Tocca un pallino',
+  fiumi: 'Tocca un fiume',
+  laghi: 'Tocca un lago',
+  acque: 'Tocca un mare',
 }
 
 /** "Avanti", o "Risultato" all'ultima domanda. */

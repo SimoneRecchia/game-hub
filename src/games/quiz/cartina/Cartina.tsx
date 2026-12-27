@@ -25,17 +25,16 @@ import {
   proiezione,
   puntoDelNome,
   riquadroDi,
-  taglioPer,
   unisciRiquadri,
   type LineeProiettate,
   type Luogo,
   type Mondo,
-  type Proiezione,
   type PuntoXY,
   type Riquadro,
   type Tratti,
 } from './geometria'
-import { formaDi, type FormaCartina } from './forme'
+import { senzaTaglio } from '@shared/topojson'
+import { GIRO, formaDi, type FormaCartina } from './forme'
 import type { NomeForte, NomePaese } from './nomi'
 import { Pittore, type StatoPosto, type Vista } from './pittore'
 import './Cartina.css'
@@ -85,13 +84,20 @@ interface Props {
   etichetta: string
 }
 
+/** La proiezione e' una sola, per tutte le cartine. */
+const p = proiezione()
+
 type Geometrie = { fiumi: Map<string, Tratti>; laghi: Map<string, Tratti> }
 
 const ZOOM_MASSIMO = 260
 /** Il margine attorno a quel che si inquadra, in pixel: mezzo nome di lato, un nome sopra. */
 const MARGINE_NOMI: readonly [number, number] = [56, 34]
+/** Quanto posto prendono i bottoni dello zoom, sul lato destro. */
+const LARGO_ZOOM = 48
 /** Sotto questi pixel un dito che si sposta tocca, non trascina. */
 const SOGLIA_TRASCINA = 7
+/** La velocita' con cui il dito lascia la cartina si misura sugli ultimi millesimi. */
+const SLANCIO_MS = 90
 /** Quanto lontano da un dito si cerca un fiume, un lago o un pallino. */
 const RAGGIO_TOCCO = 22
 
@@ -111,8 +117,7 @@ export function tipoDelPosto(id: string): TipoPosto | null {
 /**
  * Quel che si ricava dalle geometrie, una volta per sessione: la cartina di una
  * domanda a scelta nasce a ogni risposta, e proiettare di nuovo il mondo ogni
- * volta la faceva comparire con uno scatto. La chiave sono i dati scaricati, e
- * il meridiano del taglio.
+ * volta la faceva comparire con uno scatto. La chiave sono i dati scaricati.
  */
 const fatti = new WeakMap<object, Map<string, unknown>>()
 function unaVolta<T>(dati: object, chiave: string, fai: () => T): T {
@@ -122,46 +127,59 @@ function unaVolta<T>(dati: object, chiave: string, fai: () => T): T {
   return suoi.get(chiave) as T
 }
 
-const formeDi = (luoghi: Luogo[], p: Proiezione): FormaCartina[] =>
-  unaVolta(luoghi, `forme ${p.taglio}`, () =>
-    luoghi.map((l) => formaDi(proietta(l.id, anelliDi(l.poligoni), p, true), l.tinta)),
+const formeDi = (luoghi: Luogo[]): FormaCartina[] =>
+  unaVolta(luoghi, 'forme', () =>
+    luoghi.map((l) => formaDi(proietta(l.id, anelliDi(l.poligoni), p, true))),
   )
 
-const trattiDi = (tratti: Map<string, Tratti>, prefisso: string, p: Proiezione, chiusi: boolean): FormaCartina[] =>
-  unaVolta(tratti, `forme ${p.taglio}`, () =>
+/** I bordi dei mari, da tracciare: senza la riga del 180, che taglia in due il Pacifico. */
+const contorniDi = (luoghi: Luogo[]): FormaCartina[] =>
+  unaVolta(luoghi, 'contorni', () =>
+    luoghi.map((l) => formaDi(proietta(l.id, anelliDi(l.poligoni).flatMap(senzaTaglio), p, false))),
+  )
+
+const trattiDi = (tratti: Map<string, Tratti>, prefisso: string, chiusi: boolean): FormaCartina[] =>
+  unaVolta(tratti, 'forme', () =>
     [...tratti.values()].map((t) => formaDi(proietta(`${prefisso}${t.id}`, t.linee, p, chiusi))),
   )
 
 /** Le coste, o i confini: tutte le linee in una forma, che si disegna con un tratto solo. */
-const lineeDelMondo = (linee: Mondo['coste'], p: Proiezione): FormaCartina =>
-  unaVolta(linee, `linee ${p.taglio}`, () => formaDi(proietta('', linee, p, false)))
+const lineeDelMondo = (linee: Mondo['coste']): FormaCartina =>
+  unaVolta(linee, 'linee', () => formaDi(proietta('', linee, p, false)))
 
-/** Dove va il nome di ogni paese, e quanto e' grande: dal piu' grande, per i nomi che ci stanno. */
-const ancoreDi = (paesi: Luogo[], p: Proiezione) =>
-  unaVolta(paesi, `ancore ${p.taglio}`, () =>
+/** Dove va il nome di ogni paese, e quanto e' grande la sua terra piu' grande: un arcipelago e' largo, ma e' mare. */
+const ancoreDi = (paesi: Luogo[]) =>
+  unaVolta(paesi, 'ancore', () =>
     paesi
-      .map((l) => ({ id: l.id, xy: puntoDelNome(anelliDi(l.principali), p, true), r: riquadroDi(anelliDi(l.principali), p) }))
+      .map((l) => ({ id: l.id, xy: puntoDelNome(anelliDi(l.principali), p, true), r: piuGrande(l.principali) }))
       .filter((a): a is { id: string; xy: PuntoXY; r: Riquadro } => !!a.xy && !!a.r)
       .sort((a, b) => (b.r.x1 - b.r.x0) * (b.r.y1 - b.r.y0) - (a.r.x1 - a.r.x0) * (a.r.y1 - a.r.y0)),
   )
+
+/** Il riquadro del poligono piu' grande: e' li' che va il nome. */
+function piuGrande(poligoni: Luogo['poligoni']): Riquadro | null {
+  const area = (r: Riquadro) => (r.x1 - r.x0) * (r.y1 - r.y0)
+  return poligoni
+    .map(([bordo]) => riquadroDi([bordo], p))
+    .reduce((m, r) => (r && (!m || area(r) > area(m)) ? r : m), null)
+}
 
 const NIENTE: readonly never[] = []
 
 /**
  * La cartina muta: il mondo senza nomi, da toccare con un dito.
  *
- * Si ingrandisce con due dita (o la rotella), si sposta trascinando, e un tocco
- * sceglie. Il mondo c'e' sempre tutto: la zona della partita e' accesa, il
- * resto attenuato, e non si tocca. Un tocco vicino a un paese piccolo, a un
+ * Si ingrandisce con due dita (o la rotella), si sposta trascinando — di lato
+ * all'infinito, il mondo gira — e un tocco sceglie. Quel che si tocca e' chiaro,
+ * il resto e' quieto: i mari, e i paesi fuori dalla zona della partita. Un tocco vicino a un paese piccolo, a un
  * fiume o a un pallino lo sceglie lo stesso: un dito e' largo come Malta. Il
  * posto scelto si colora e resta finché non se ne tocca un altro; la conferma
  * sta fuori, nella domanda.
  *
- * La cartina resta la stessa per tutta la partita, e con lei la vista: da una
- * domanda all'altra non salta sul continente della risposta, che sarebbe un
- * aiuto. A risposta data il posto giusto si accende di verde, quello sbagliato
- * di rosso, e se sono piccoli o fuori dallo schermo la cartina ci va sopra;
- * alla domanda dopo torna dov'era.
+ * La cartina resta la stessa per tutta la partita, e con lei la vista, che e' di
+ * chi gioca: lo zoom non cambia mai da solo. A risposta data il posto giusto si
+ * accende di verde, quello sbagliato di rosso, e se il giusto e' fuori dallo
+ * schermo la cartina si sposta quanto basta a vederlo, e li' resta.
  *
  * Qui stanno i dati, i gesti e che cosa inquadrare; a disegnare e' il
  * `Pittore`, e la vista e' sua: un gesto non passa dallo stato di React.
@@ -229,9 +247,8 @@ export function Cartina(props: Props) {
     return () => osserva.disconnect()
   }, [])
 
-  // La proiezione si decide una volta: il taglio segue la zona della partita.
-  const [p] = useState(() => proiezione(taglioPer(inquadra)))
-  const kMinimo = misura.w > 0 ? Math.min(misura.w / 360, misura.h / (p.basso - p.alto)) * 0.92 : 1
+  // Da lontano la cartina e' alta quanto lo schermo, e mai piu' stretta: il mondo non finisce, e non si ripete.
+  const kMinimo = misura.w > 0 ? Math.max(misura.w / GIRO, misura.h / (p.basso - p.alto)) : 1
 
   /* ── I posti, proiettati una volta ── */
 
@@ -256,28 +273,29 @@ export function Cartina(props: Props) {
     return []
   }, [strato, tipi, capitali, punti, puntiLaghi])
 
-  const formePaesi = useMemo(() => (paesi ? formeDi(paesi, p) : NIENTE), [paesi, p])
-  const coste = useMemo(() => (mondo ? lineeDelMondo(mondo.coste, p) : null), [mondo, p])
-  const confini = useMemo(() => (mondo ? lineeDelMondo(mondo.confini, p) : null), [mondo, p])
-  const formeAcque = useMemo(() => (acque ? formeDi(acque, p) : NIENTE), [acque, p])
-  const formeFiumi = useMemo(() => (geo ? trattiDi(geo.fiumi, 'f:', p, false) : NIENTE), [geo, p])
-  const formeLaghi = useMemo(() => (geo ? trattiDi(geo.laghi, 'l:', p, true) : NIENTE), [geo, p])
+  const formePaesi = useMemo(() => (paesi ? formeDi(paesi) : NIENTE), [paesi])
+  const coste = useMemo(() => (mondo ? lineeDelMondo(mondo.coste) : null), [mondo])
+  const confini = useMemo(() => (mondo ? lineeDelMondo(mondo.confini) : null), [mondo])
+  const formeAcque = useMemo(() => (acque ? formeDi(acque) : NIENTE), [acque])
+  const contorniAcque = useMemo(() => (acque ? contorniDi(acque) : NIENTE), [acque])
+  const formeFiumi = useMemo(() => (geo ? trattiDi(geo.fiumi, 'f:', false) : NIENTE), [geo])
+  const formeLaghi = useMemo(() => (geo ? trattiDi(geo.laghi, 'l:', true) : NIENTE), [geo])
   const palliniCarta = useMemo(() => {
     const dentro = strato && strato !== 'paesi' && strato !== 'acque' ? toccabili : null
     return pallini.map((q) => {
       const [x, y] = p.punto(q.lon, q.lat)
       return { id: q.id, x, y, fuori: !!dentro && !dentro.has(q.id) }
     })
-  }, [pallini, p, strato, toccabili])
+  }, [pallini, strato, toccabili])
   /** I paesi con il loro nome italiano, dal piu' grande. */
   const nomiTuttiIPaesi = useMemo((): NomePaese[] => {
     if (!paesi || !ix) return []
     const nomi = new Map(ix.dati.paesi.filter((q) => q.num).map((q) => [`n${q.num}`, q.n]))
-    return ancoreDi(paesi, p).flatMap((a) => {
+    return ancoreDi(paesi).flatMap((a) => {
       const testo = nomi.get(a.id)
       return testo ? [{ id: a.id, xy: a.xy, testo, largo: a.r.x1 - a.r.x0 }] : []
     })
-  }, [paesi, ix, p])
+  }, [paesi, ix])
 
   /** Per i tocchi: le forme e i punti fra cui si sceglie, solo quelli che si toccano. */
   const perTocchi = useMemo((): LineeProiettate[] => {
@@ -288,7 +306,7 @@ export function Cartina(props: Props) {
     if (strato === 'laghi') return [...formeLaghi.filter(vale), ...puntiDi(puntiLaghi)]
     if (strato === 'capitali' || strato === 'citta') return puntiDi(pallini)
     return []
-  }, [strato, formeFiumi, formeLaghi, puntiLaghi, pallini, toccabili, p])
+  }, [strato, formeFiumi, formeLaghi, puntiLaghi, pallini, toccabili])
   const formeDaToccare = useMemo((): readonly FormaCartina[] => {
     const forme = strato === 'paesi' ? formePaesi : strato === 'acque' ? formeAcque : NIENTE
     return toccabili ? forme.filter((f) => toccabili.has(f.id)) : forme
@@ -314,22 +332,18 @@ export function Cartina(props: Props) {
       mio.chiudi()
       pittore.current = null
     }
-  }, [p])
+  }, [])
 
   const limita = useCallback(
     (n: Vista): Vista => {
       const k = Math.min(ZOOM_MASSIMO, Math.max(kMinimo, n.k))
-      // Lo schermo resta dentro il mondo, e dove il mondo e' piu' piccolo dello schermo sta nel mezzo:
-      // niente cartina persa di lato, né un mondo appoggiato a un bordo.
-      const asse = (centro: number, da: number, a: number, schermo: number) => {
-        const mezzo = schermo / 2 / k
-        return (a - da) * k <= schermo ? (da + a) / 2 : Math.min(a - mezzo, Math.max(da + mezzo, centro))
-      }
-      const cx = asse((misura.w / 2 - n.x) / k, p.ovest, p.est, misura.w)
-      const cy = asse((misura.h / 2 - n.y) / k, p.alto, p.basso, misura.h)
-      return { k, x: misura.w / 2 - cx * k, y: misura.h / 2 - cy * k }
+      // Di lato il mondo gira; sopra e sotto finisce, e lo schermo non ne esce.
+      const f = k / n.k
+      const x = misura.w / 2 - (misura.w / 2 - n.x) * f
+      const y = misura.h / 2 - (misura.h / 2 - n.y) * f
+      return { k, x, y: Math.max(misura.h - p.basso * k, Math.min(-p.alto * k, y)) }
     },
-    [kMinimo, p, misura.w, misura.h],
+    [kMinimo, misura.w, misura.h],
   )
 
   /**
@@ -375,11 +389,11 @@ export function Cartina(props: Props) {
       const [x, y] = p.punto(q.lon, q.lat)
       return { x0: x - 1, y0: y - 1, x1: x + 1, y1: y + 1 }
     },
-    [paesi, acque, geo, capitali, punti, puntiLaghi, p],
+    [paesi, acque, geo, capitali, punti, puntiLaghi],
   )
 
   /**
-   * Cosa inquadrare a risposta data: la risposta e la scelta, e con i nomi
+   * Cosa inquadra una cartina che nasce con la risposta: la risposta e la scelta, e con i nomi
    * anche i posti della domanda — ma non se allargano troppo: la Russia intorno
    * al Volga farebbe del fiume un filo. Restano nei nomi, se ci stanno.
    */
@@ -391,7 +405,7 @@ export function Cartina(props: Props) {
       const tutto = unisciRiquadri([cuore, ...e.luogo.altri.map(riquadroPosto)], p)
       return cuore && tutto && latoDi(tutto) > 3 * Math.max(latoDi(cuore), 20) ? cuore : tutto
     },
-    [riquadroPosto, rivela, p],
+    [riquadroPosto, rivela],
   )
 
   const riquadroZona = useMemo((): Riquadro => {
@@ -400,7 +414,7 @@ export function Cartina(props: Props) {
     const [, y1] = p.punto(e, s)
     // La larghezza dai gradi: un riquadro che arriva al 180, o lo passa, resta intero.
     return { x0, y0, x1: x0 + (e - o), y1 }
-  }, [inquadra, p])
+  }, [inquadra])
 
   const riquadroIniziale = useCallback((): Riquadro => {
     const r = fuoco ? riquadroPosto(fuoco) : null
@@ -427,40 +441,57 @@ export function Cartina(props: Props) {
     pittore.current?.ridimensiona(misura.w, misura.h)
     const attuale = pittore.current?.meta
     if (!attuale || prima.w === 0) return
-    const cx = (prima.w / 2 - attuale.x) / attuale.k
-    const cy = (prima.h / 2 - attuale.y) / attuale.k
     pittore.current!.vai(
-      limita({ k: attuale.k, x: misura.w / 2 - cx * attuale.k, y: misura.h / 2 - cy * attuale.k }),
+      limita({ k: attuale.k, x: attuale.x + (misura.w - prima.w) / 2, y: attuale.y + (misura.h - prima.h) / 2 }),
     )
   }, [misura, limita])
 
-  // A risposta data, se il posto giusto e' piccolo o fuori dallo schermo la
-  // cartina ci va sopra; alla domanda dopo torna dove l'aveva lasciata chi gioca.
-  const vistaDiChiGioca = useRef<Vista | null>(null)
+  /**
+   * Porta un posto dentro lo schermo, se non c'e' gia': spostandosi quel tanto
+   * che basta, e senza mai cambiare lo zoom. Dei riquadri il primo che ci sta.
+   */
+  const mostraPosti = useCallback(
+    (riquadri: ReadonlyArray<Riquadro | null>) => {
+      const v = pittore.current?.meta
+      const buoni = riquadri.filter((r): r is Riquadro => r !== null)
+      if (!v || buoni.length === 0) return
+      const [mx, my] = [Math.min(MARGINE_NOMI[0], misura.w * 0.18), Math.min(MARGINE_NOMI[1], misura.h * 0.2)]
+      // A destra ci sono i bottoni dello zoom, che coprirebbero il nome.
+      const libero = misura.w - Math.min(LARGO_ZOOM, misura.w * 0.14)
+      const ciSta = (r: Riquadro) => (r.x1 - r.x0) * v.k <= libero - 2 * mx && (r.y1 - r.y0) * v.k <= misura.h - 2 * my
+      const r = buoni.find(ciSta) ?? buoni[buoni.length - 1]
+      // Quanto spostarsi su un asse; un posto piu' grande dello schermo basta che abbia il centro in vista.
+      const passo = (da: number, a: number, schermo: number, margine: number) => {
+        const centro = (da + a) / 2
+        if (a - da > schermo - 2 * margine) return centro > margine && centro < schermo - margine ? 0 : schermo / 2 - centro
+        return da < margine ? margine - da : a > schermo - margine ? schermo - margine - a : 0
+      }
+      const giro = GIRO * Math.round(((misura.w / 2 - v.x) / v.k - (r.x0 + r.x1) / 2) / GIRO)
+      const dx = passo((r.x0 + giro) * v.k + v.x, (r.x1 + giro) * v.k + v.x, libero, mx)
+      const dy = passo(r.y0 * v.k + v.y, r.y1 * v.k + v.y, misura.h, my)
+      if (dx !== 0 || dy !== 0) pittore.current!.vai(limita({ k: v.k, x: v.x + dx, y: v.y + dy }), true)
+    },
+    [limita, misura.w, misura.h],
+  )
+
+  // A risposta data il posto giusto deve vedersi, con quello scelto se ci stanno insieme. E alla domanda
+  // dopo la cartina resta li': tornando dov'era, o cambiando zoom, si muoveva da sola a ogni "Avanti".
   const esitoPrima = useRef<EsitoCartina | null | undefined>(esito)
   useEffect(() => {
     const prima = esitoPrima.current
-    const attuale = pittore.current?.meta
-    if (!pronta || !attuale) return
+    if (!pronta || !pittore.current?.meta) return
     esitoPrima.current = esito
-    if (esito && !prima) {
-      vistaDiChiGioca.current = attuale
-      const r = riquadroEsito(esito)
-      if (!r) return
-      const sx0 = r.x0 * attuale.k + attuale.x
-      const sx1 = r.x1 * attuale.k + attuale.x
-      const sy0 = r.y0 * attuale.k + attuale.y
-      const sy1 = r.y1 * attuale.k + attuale.y
-      // Ci si va sopra se non si vede tutto, o se e' piccolo: un fiume di due pixel non insegna niente.
-      const visibile = sx0 >= 0 && sy0 >= 0 && sx1 <= misura.w && sy1 <= misura.h
-      const piccolo = Math.max(sx1 - sx0, sy1 - sy0) < Math.min(misura.w, misura.h) * 0.35
-      if (visibile && !piccolo) return
-      pittore.current!.vai(vistaSu(r, rivela ? 14 : 6), true)
-    } else if (!esito && prima && vistaDiChiGioca.current) {
-      pittore.current!.vai(vistaDiChiGioca.current, true)
-      vistaDiChiGioca.current = null
-    }
-  }, [esito, pronta, rivela, riquadroEsito, vistaSu, misura.w, misura.h])
+    if (!esito || prima) return
+    const giusti = unisciRiquadri((esito.luogo?.giusti.length ? esito.luogo.giusti : [esito.giusta]).map(riquadroPosto), p)
+    const scelto = esito.scelta ? riquadroPosto(esito.scelta) : null
+    mostraPosti([scelto && giusti ? unisciRiquadri([giusti, scelto], p) : null, giusti])
+  }, [esito, pronta, riquadroPosto, mostraPosti])
+
+  // Il paese di cui si chiede qualcosa: e' nella domanda, quindi si deve vedere.
+  useEffect(() => {
+    if (pronta && !esito && mostra?.length) mostraPosti([unisciRiquadri(mostra.map(riquadroPosto), p)])
+    // Solo quando cambia la domanda: spostandosi, chi gioca se ne puo' andare.
+  }, [pronta, mostra]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── Toccare, trascinare, ingrandire ── */
 
@@ -470,6 +501,8 @@ export function Cartina(props: Props) {
     trascina: boolean
     pizzico: { distanza: number; centro: { x: number; y: number }; v: Vista } | null
     v: Vista
+    /** Gli ultimi passi del dito: con che velocita' la lascia. */
+    passi: Array<{ x: number; y: number; t: number }>
     /** Dov'e' la cartina nella pagina, misurata quando il dito si posa: a ogni passo costerebbe. */
     rett: DOMRect
   } | null>(null)
@@ -509,7 +542,7 @@ export function Cartina(props: Props) {
     pittore.current!.vai(v)
     const tocchi = [...puntatori.current.values()]
     if (tocchi.length === 1) {
-      gesto.current = { inizio: tocchi[0], trascina: false, pizzico: null, v, rett }
+      gesto.current = { inizio: tocchi[0], trascina: false, pizzico: null, v, passi: [], rett }
     } else if (tocchi.length === 2 && gesto.current) {
       const [a, b] = tocchi
       gesto.current.pizzico = {
@@ -541,7 +574,9 @@ export function Cartina(props: Props) {
     const dx = p0.x - g.inizio.x
     const dy = p0.y - g.inizio.y
     if (!g.trascina && Math.hypot(dx, dy) > SOGLIA_TRASCINA) g.trascina = true
-    if (g.trascina) pittore.current?.vai(limita({ ...g.v, x: g.v.x + dx, y: g.v.y + dy }))
+    if (!g.trascina) return
+    pittore.current?.vai(limita({ ...g.v, x: g.v.x + dx, y: g.v.y + dy }))
+    g.passi = [...g.passi.filter((q) => e.timeStamp - q.t < SLANCIO_MS), { ...p0, t: e.timeStamp }]
   }
 
   const su = (e: EventoPuntatore<HTMLDivElement>) => {
@@ -551,11 +586,17 @@ export function Cartina(props: Props) {
     if (puntatori.current.size === 1 && g?.pizzico && v) {
       // Da due dita a una: si riparte a trascinare da dov'e' adesso.
       const [resto] = puntatori.current.values()
-      gesto.current = { inizio: resto, trascina: true, pizzico: null, v, rett: g.rett }
+      gesto.current = { inizio: resto, trascina: true, pizzico: null, v, passi: [], rett: g.rett }
       return
     }
     if (puntatori.current.size > 0) return
     gesto.current = null
+    const passi = g?.passi.filter((q) => e.timeStamp - q.t < SLANCIO_MS) ?? []
+    if (passi.length > 1 && e.type !== 'pointercancel') {
+      const [primo, ultimo] = [passi[0], passi[passi.length - 1]]
+      const dt = Math.max(8, ultimo.t - primo.t)
+      pittore.current?.lancia((ultimo.x - primo.x) / dt, (ultimo.y - primo.y) / dt, limita)
+    }
     // Un tocco che il telefono si riprende (`pointercancel`) non sceglie niente.
     if (!g || g.trascina || !onScegli || e.type === 'pointercancel') return
     const id = luogoSotto(e.clientX, e.clientY)
@@ -665,10 +706,14 @@ export function Cartina(props: Props) {
     if (esito.scelta && !esito.accettate.includes(esito.scelta)) ids.add(esito.scelta)
     for (const id of esito.luogo?.altri ?? []) ids.add(id)
     return [...ids].flatMap((id) => {
-      const nome = nomeDi(id, { ix, paesi, acque, geo, pallini, p })
-      return nome ? [{ ...nome, id, classe: ` is-${stati.get(id) ?? 'altro'}` }] : []
+      const nome = nomeDi(id, { ix, paesi, acque, geo, pallini })
+      if (!nome) return []
+      const stato = stati.get(id) ?? 'altro'
+      // I paesi di contorno il nome lo tengono dentro: sopra va quello che non deve coprire la risposta.
+      const r = stato === 'altro' && paesi ? ancoreDi(paesi).find((a) => a.id === id)?.r : undefined
+      return [{ ...nome, ...(r && { sopra: null, largo: r.x1 - r.x0 }), id, classe: ` is-${stato}` }]
     })
-  }, [pronta, ix, esito, rivela, paesi, acque, geo, pallini, p, stati])
+  }, [pronta, ix, esito, rivela, paesi, acque, geo, pallini, stati])
   const nomiPaesi = props.nomiPaesi || (!!esito && rivela) ? nomiTuttiIPaesi : NIENTE
 
   // Dopo ogni render che cambia qualcosa, quel che c'e' da disegnare: il gesto non passa di qui.
@@ -683,6 +728,7 @@ export function Cartina(props: Props) {
       coste,
       confini,
       acque: formeAcque,
+      contorniAcque,
       laghi: formeLaghi,
       fiumi: formeFiumi,
       pallini: palliniCarta,
@@ -703,6 +749,7 @@ export function Cartina(props: Props) {
     coste,
     confini,
     formeAcque,
+    contorniAcque,
     formeLaghi,
     formeFiumi,
     palliniCarta,
@@ -771,25 +818,27 @@ export function Cartina(props: Props) {
 /** Il nome di un posto e dove scriverlo; null se la cartina non sa dov'e'. */
 function nomeDi(
   id: string,
-  { ix, paesi, acque, geo, pallini, p }: {
+  { ix, paesi, acque, geo, pallini }: {
     ix: IndiceQuiz
     paesi: Luogo[] | null
     acque: Luogo[] | null
     geo: Geometrie | null
     pallini: readonly PuntoCartina[]
-    p: Proiezione
   },
 ): Omit<NomeForte, 'id' | 'classe'> | null {
-  const nome = (xy: PuntoXY | null | undefined, testo: string | undefined, sopra: boolean, bandiera?: string) =>
+  const nome = (xy: PuntoXY | null | undefined, testo: string | undefined, sopra: number | null, bandiera?: string) =>
     xy && testo ? { xy, testo, sopra, bandiera } : null
   switch (tipoDelPosto(id)) {
     case 'paese': {
       const q = ix.dati.paesi.find((x) => x.num && `n${x.num}` === id)
-      return nome(paesi && ancoreDi(paesi, p).find((a) => a.id === id)?.xy, q?.n, false, q?.id.toLowerCase())
+      const a = paesi && ancoreDi(paesi).find((x) => x.id === id)
+      return nome(a?.xy, q?.n, a ? a.xy[1] - a.r.y0 : 0, q?.id.toLowerCase())
     }
     case 'acqua': {
       const l = acque?.find((x) => x.id === id)
-      return nome(l && puntoDelNome(anelliDi(l.poligoni), p, true), ix.acque.get(id)?.n ?? l?.nome, false)
+      const xy = l && puntoDelNome(anelliDi(l.poligoni), p, true)
+      const r = l && piuGrande(l.poligoni)
+      return nome(xy, ix.acque.get(id)?.n ?? l?.nome, xy && r ? xy[1] - r.y0 : null)
     }
     case 'fiume': {
       const t = geo?.fiumi.get(id.slice(2))
@@ -797,18 +846,19 @@ function nomeDi(
       return nome(
         t && puntoDelNome(t.linee, p, false),
         maiuscola(ix.dati.fiumi.find((f) => f.id === id.slice(2))?.n ?? ''),
-        true,
+        0,
       )
     }
     case 'lago': {
       const t = geo?.laghi.get(id.slice(2))
       const l = ix.dati.laghi.find((x) => x.id === id.slice(2))
       const xy = t ? puntoDelNome(t.linee, p, true) : l?.pt ? p.punto(l.pt[0], l.pt[1]) : null
-      return nome(xy, l && lagoInOpzione(l.n), !t)
+      const r = t && riquadroDi(t.linee, p)
+      return nome(xy, l && lagoInOpzione(l.n), r && xy ? xy[1] - r.y0 : 0)
     }
     default: {
       const q = pallini.find((x) => x.id === id)
-      return nome(q && p.punto(q.lon, q.lat), q?.nome, true)
+      return nome(q && p.punto(q.lon, q.lat), q?.nome, 0)
     }
   }
 }
